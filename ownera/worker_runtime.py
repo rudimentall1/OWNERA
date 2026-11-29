@@ -185,18 +185,6 @@ class DockerWorkerRuntime:
             if ".ownera-worker-wrapper.sh" in request.input_files:
                 raise WorkerRuntimeError("input path is reserved for the worker wrapper")
             self._stage_inputs(input_root, request.input_files)
-            wrapper = input_root / ".ownera-worker-wrapper.sh"
-            wrapper.write_text(
-                "#!/bin/sh\n"
-                "set +e\n"
-                "\"$@\" > /workspace/.ownera_stdout 2> /workspace/.ownera_stderr\n"
-                "result=$?\n"
-                "printf \"%s\" \"$result\" > /workspace/.ownera_exit\n"
-                "sleep 600\n"
-                "exit \"$result\"\n",
-                encoding="utf-8",
-            )
-            wrapper.chmod(0o444)
             args = self._container_args(docker, container_name, input_root, request.command)
             status = "FAILED"
             exit_code = None
@@ -205,7 +193,7 @@ class DockerWorkerRuntime:
             artifacts: dict[str, bytes] = {}
             try:
                 status, exit_code, stdout, stderr = self._run_container(
-                    args, container_name, self.limits.wall_seconds
+                    args, container_name, request.command, self.limits.wall_seconds
                 )
                 if status == "SUCCEEDED":
                     artifacts = self._collect_artifacts(
@@ -266,12 +254,14 @@ class DockerWorkerRuntime:
             "--tmpfs", f"/tmp:rw,noexec,nosuid,nodev,size={limits.tmp_bytes},uid=65532,gid=65532,mode=1777",
             "--env", "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
             "--log-driver", "none",
-            self.image, "sh", "/inputs/.ownera-worker-wrapper.sh", *command,
+            "--entrypoint", "/bin/sh", self.image, "-c", "while :; do sleep 3600; done",
         ]
 
     def _run_container(
-        self, args: list[str], container_name: str, timeout: int
+        self, args: list[str], container_name: str,
+        command: tuple[str, ...], timeout: int,
     ) -> tuple[str, int | None, bytes, bytes]:
+        """Run the workload with Docker exec so its exit status is authoritative."""
         docker = args[0]
         launched = subprocess.run(
             args, stdin=subprocess.DEVNULL, capture_output=True,
@@ -280,59 +270,32 @@ class DockerWorkerRuntime:
         if launched.returncode != 0:
             return "FAILED", launched.returncode, launched.stdout, launched.stderr
 
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            marker = subprocess.run(
-                [docker, "exec", container_name, "sh", "-c",
-                 "test -f /workspace/.ownera_exit"],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, timeout=5, check=False,
-            )
-            if marker.returncode == 0:
-                break
-            state = subprocess.run(
-                [docker, "inspect", "--format", "{{.State.Running}}", container_name],
-                stdin=subprocess.DEVNULL, capture_output=True, timeout=5, check=False,
-            )
-            if state.returncode != 0 or state.stdout.strip() != b"true":
-                exit_result = subprocess.run(
-                    [docker, "inspect", "--format", "{{.State.ExitCode}}", container_name],
-                    stdin=subprocess.DEVNULL, capture_output=True, timeout=5, check=False,
-                )
-                try:
-                    exit_code = int(exit_result.stdout.strip())
-                except ValueError:
-                    exit_code = None
-                return (
-                    "FAILED", exit_code, b"",
-                    b"worker container exited before writing its completion marker; image must provide /bin/sh and sleep",
-                )
-            time.sleep(0.1)
-        else:
-            self._stop_container(docker, container_name)
-            return "TIMED_OUT", None, b"", b"worker execution exceeded its wall-time limit"
-
-        def read_container_file(path: str) -> bytes:
-            result = subprocess.run(
-                [docker, "exec", container_name, "cat", path],
-                stdin=subprocess.DEVNULL, capture_output=True, timeout=10, check=False,
-            )
-            if result.returncode != 0:
-                raise WorkerRuntimeError(f"could not read worker output: {path}")
-            return result.stdout
-
         try:
-            exit_code = int(read_container_file("/workspace/.ownera_exit").strip())
-        except ValueError as exc:
-            raise WorkerRuntimeError("worker completion marker is invalid") from exc
-        stdout = read_container_file("/workspace/.ownera_stdout")
-        stderr = read_container_file("/workspace/.ownera_stderr")
-        if len(stdout) + len(stderr) > self.limits.max_output_bytes:
-            return (
-                "OUTPUT_LIMIT_EXCEEDED", exit_code,
-                stdout[:self.limits.max_output_bytes], b"worker output exceeded configured limit",
+            result = subprocess.run(
+                [docker, "exec", "--user", "65532:65532",
+                 "--workdir", "/workspace", container_name, *command],
+                stdin=subprocess.DEVNULL, capture_output=True,
+                timeout=timeout, check=False,
             )
-        return ("SUCCEEDED" if exit_code == 0 else "FAILED", exit_code, stdout, stderr)
+        except subprocess.TimeoutExpired as exc:
+            self._stop_container(docker, container_name)
+            stdout = exc.stdout or b""
+            stderr = exc.stderr or b""
+            if isinstance(stdout, str):
+                stdout = stdout.encode("utf-8", errors="replace")
+            if isinstance(stderr, str):
+                stderr = stderr.encode("utf-8", errors="replace")
+            return ("TIMED_OUT", None, stdout[:self.limits.max_output_bytes],
+                    b"worker execution exceeded its wall-time limit")
+
+        stdout = result.stdout or b""
+        stderr = result.stderr or b""
+        if len(stdout) + len(stderr) > self.limits.max_output_bytes:
+            return ("OUTPUT_LIMIT_EXCEEDED", result.returncode,
+                    stdout[:self.limits.max_output_bytes],
+                    b"worker output exceeded configured limit")
+        return ("SUCCEEDED" if result.returncode == 0 else "FAILED",
+                result.returncode, stdout, stderr)
 
     @staticmethod
     def _stop_container(docker: str, name: str) -> None:
