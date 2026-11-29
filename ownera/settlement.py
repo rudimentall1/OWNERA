@@ -171,6 +171,11 @@ class SQLiteSettlementLedger:
         connection = self._connect()
         try:
             connection.execute("BEGIN IMMEDIATE")
+            if connection.execute(
+                "SELECT 1 FROM verified_near_payouts WHERE order_id = ?",
+                (str(order_id),),
+            ).fetchone():
+                raise ReceiptConflict("cannot mix owner-attested and NEAR-verified receipts for one order")
             existing = connection.execute(
                 "SELECT * FROM settlement_receipts WHERE idempotency_key = ?",
                 (idempotency_key,),
