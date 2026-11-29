@@ -97,6 +97,7 @@ class OrderHandoff:
     task_ids: tuple[UUID, ...]
     converted_at: datetime
     evidence_digest: str
+    execution_plan_digest: str | None = None
 
 
 class OrderToWorkforceBridge:
@@ -200,6 +201,7 @@ class OrderToWorkforceBridge:
             "schema_version": 1,
             "order_id": str(order.order_id),
             "proposal_id": str(order.proposal_id),
+            "execution_plan_digest": proposal.execution_plan_digest,
             "customer_id": order.customer_id,
             "customer_acceptance_reference": order.customer_acceptance_ref,
             "accepted_amount": str(order.accepted_amount),
@@ -275,6 +277,7 @@ class OrderToWorkforceBridge:
                     task_ids=persisted.task_ids,
                     converted_at=datetime.fromisoformat(persisted.converted_at),
                     evidence_digest=persisted.evidence_digest,
+                    execution_plan_digest=proposal.execution_plan_digest,
                 )
             else:
                 workforce.add_tasks(tuple(tasks))
@@ -284,6 +287,7 @@ class OrderToWorkforceBridge:
                     task_ids=tuple(task.task_id for task in tasks),
                     converted_at=converted_at,
                     evidence_digest=evidence_digest,
+                    execution_plan_digest=proposal.execution_plan_digest,
                 )
         except Exception as exc:
             raise OrderHandoffError("task graph registration failed") from exc
