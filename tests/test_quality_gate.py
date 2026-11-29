@@ -29,6 +29,7 @@ def _review_packet(tmp_path):
         budget_limit=Decimal("50"),
         currency="EUR",
         acceptance_criteria=("Output is valid", "Output is documented"),
+        execution_plan_digest="b" * 64,
     )
     workforce.add_task(task)
     workforce.assign(task.task_id)
@@ -76,6 +77,8 @@ def test_complete_report_accepts_task_and_persists_structured_evidence(tmp_path)
     assert payload["task_id"] == str(task.task_id)
     assert len(payload["criteria"]) == 2
     assert payload["criteria"][0]["evidence_digests"] == [record.sha256]
+    assert payload["execution_plan_digest"] == "b" * 64
+    assert result.report.execution_plan_digest == "b" * 64
 
 
 def test_failed_criterion_returns_task_for_rework_with_actionable_notes(tmp_path):
