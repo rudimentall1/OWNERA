@@ -36,3 +36,16 @@ A green CI run on an individual branch is not evidence that the combined integra
 ## 2026-11-29 — Main Agent cycle is deterministic and safe by default
 
 The MainAgentCycle orchestrates read-only discovery, marketplace synchronization, assignment polling, research capture, dossier generation, and dry-run bidding. It persists a report for every cycle and continues independent steps after a failure. Live bidding and prepared-delivery retry require separate explicit CLI flags; the scheduled service uses neither. Worker execution is not inferred from marketplace descriptions and requires a trusted execution spec.
+
+
+## 2026-11-29 — Worker completion is determined outside the workload
+
+A worker must not be able to forge its own success by writing a marker into its writable workspace. Docker exec is used for the task process so the Docker daemon returns the actual process exit status. The container remains isolated and alive only long enough for artifact collection; timeouts kill the container.
+
+## 2026-11-29 — Marketplace execution requires current remote state and plan approval binding
+
+The caller-provided assignment snapshot is not sufficient to authorize execution. The lifecycle re-reads the authenticated marketplace assignment immediately before start/dispatch and requires it to remain in_progress. AssignmentExecutionSpec also requires owner-approval metadata whose approved plan digest matches the worker request digest. These fields are audit evidence; the caller/planner that supplies them remains a trusted boundary and must be wired to the authenticated owner-approval workflow before autonomous dispatch.
+
+## 2026-11-29 — Do not lose artifacts when inline delivery exceeds the Markdown limit
+
+All artifacts are uploaded through the durable PREPARING outbox. If inline text would exceed the marketplace Markdown limit, the buyer-facing Markdown becomes a compact artifact manifest while the original content is uploaded as files.
