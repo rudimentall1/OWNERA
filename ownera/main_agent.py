@@ -174,7 +174,7 @@ class MainAgentCycle:
                     "status": "SUCCEEDED",
                     "result": _jsonable(value),
                 })
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - isolate independent orchestration steps
                 results.append({
                     "name": name,
                     "status": "FAILED",
