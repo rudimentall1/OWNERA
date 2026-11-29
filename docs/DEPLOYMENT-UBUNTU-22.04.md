@@ -1,0 +1,35 @@
+# OWNERA deployment on Ubuntu 22.04
+
+## Verified target
+
+- Ubuntu 22.04.5 LTS
+- 16 vCPU AMD Ryzen 9 5950X
+- 47 GiB RAM and 16 GiB swap
+- 400 GB virtual disk; approximately 291 GB available at inventory time
+- No NVIDIA GPU detected; base deployment must be CPU-only
+- Docker installed
+- System Python 3.10.12; OWNERA requires Python 3.11+
+- Existing OWNERA and unrelated systemd services are already running
+
+## Current deployment status
+
+The package CLI entrypoint exists and is used by bounded operator commands and scheduled marketplace workflows. It is **not** a long-running Main Agent/control-loop daemon. Do not install a generic ownera-commercial.service or assume `python -m ownera` will remain running as a service.
+
+The repository's existing near-market timer units must be reviewed individually before deployment. Their existence in Git does not prove that they are safe for the current Gensyn2 service topology.
+
+## Deployment requirements
+
+1. Read-only inventory of existing OWNERA unit files, environment files, working directories, database paths, ports, and logs.
+2. Back up unit files, environment files, and databases before any production modification.
+3. Use a Python 3.11+ isolated virtual environment; do not replace system Python.
+4. Confirm the CLI's actual subcommands and required environment variables before enabling any timer.
+5. Keep autonomous bidding disabled by default. Enabling it requires explicit owner configuration, bounded budgets, eligibility review, and verified worker capacity.
+6. Build and test a separate long-running Main Agent/control-loop process before adding a service unit.
+7. Keep Docker workers isolated, CPU/memory/time bounded, and without host credentials or Docker socket mounts.
+8. Verify CI, service startup, health checks, restart recovery, and a complete non-financial acceptance workflow before production use.
+
+## Operational constraints
+
+- Never stop or overwrite existing services as part of an unverified deployment.
+- Never put private keys, payment credentials, or API tokens in the repository.
+- No production server startup has been performed or verified from this development environment.
