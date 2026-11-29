@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime
 from uuid import UUID
 
@@ -15,6 +16,9 @@ from ownera.commercial import (
     QualificationResult,
 )
 from ownera.commercial_repository import SQLiteCommercialRepository
+
+
+_DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 class PersistentCommercialEngine:
@@ -91,22 +95,32 @@ class PersistentCommercialEngine:
         )
 
     def assess(
-        self, assessment: CommercialAssessment, *, now: datetime | None = None
+        self,
+        assessment: CommercialAssessment,
+        *,
+        now: datetime | None = None,
+        execution_plan_digest: str | None = None,
     ) -> QualificationResult:
+        if execution_plan_digest is not None and not _DIGEST_RE.fullmatch(
+            execution_plan_digest
+        ):
+            raise ValueError("execution_plan_digest must be a lowercase SHA-256 digest")
+        payload = {
+            "opportunity_id": str(assessment.opportunity_id),
+            "estimated_delivery_cost": str(assessment.estimated_delivery_cost),
+            "platform_fee_rate": str(assessment.platform_fee_rate),
+            "contingency_rate": str(assessment.contingency_rate),
+            "win_probability": str(assessment.win_probability),
+            "minimum_net_margin": str(assessment.minimum_net_margin),
+            "terms_reviewed": assessment.terms_reviewed,
+            "eligibility_confirmed": assessment.eligibility_confirmed,
+            "execution_plan_digest": execution_plan_digest,
+        }
         return self._execute(
             lambda: self._engine.assess(assessment, now=now),
             event_type="OpportunityAssessed",
             aggregate_id="primary",
-            payload={
-                "opportunity_id": str(assessment.opportunity_id),
-                "estimated_delivery_cost": str(assessment.estimated_delivery_cost),
-                "platform_fee_rate": str(assessment.platform_fee_rate),
-                "contingency_rate": str(assessment.contingency_rate),
-                "win_probability": str(assessment.win_probability),
-                "minimum_net_margin": str(assessment.minimum_net_margin),
-                "terms_reviewed": assessment.terms_reviewed,
-                "eligibility_confirmed": assessment.eligibility_confirmed,
-            },
+            payload=payload,
         )
 
     def draft_proposal(self, proposal: ProposalDraft) -> ProposalDraft:
