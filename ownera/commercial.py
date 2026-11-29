@@ -7,6 +7,7 @@ move money. External commitments require a separate owner-approved adapter.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -123,6 +124,7 @@ class ProposalDraft:
     status: ProposalStatus = ProposalStatus.DRAFT
     owner_approved_by: str | None = None
     owner_approved_at: datetime | None = None
+    execution_plan_digest: str | None = None
 
     def __post_init__(self) -> None:
         if not self.scope.strip():
@@ -133,6 +135,11 @@ class ProposalDraft:
             raise ValueError("quote_amount must be positive")
         if len(self.currency) != 3:
             raise ValueError("currency must be a three-letter code")
+        if self.execution_plan_digest is not None and (
+            not isinstance(self.execution_plan_digest, str)
+            or re.fullmatch(r"[0-9a-f]{64}", self.execution_plan_digest) is None
+        ):
+            raise ValueError("execution_plan_digest must be a lowercase SHA-256 digest")
 
 
 class CommercialEvidenceGate(Protocol):
@@ -337,7 +344,8 @@ class CommercialEngine:
                  "delivery_plan": list(x.delivery_plan), "quote_amount": str(x.quote_amount),
                  "currency": x.currency, "status": x.status.value,
                  "owner_approved_by": x.owner_approved_by,
-                 "owner_approved_at": dt(x.owner_approved_at)}
+                 "owner_approved_at": dt(x.owner_approved_at),
+                 "execution_plan_digest": x.execution_plan_digest}
                 for x in self._proposals.values()
             ],
         }
@@ -394,6 +402,7 @@ class CommercialEngine:
                 currency=x["currency"], status=ProposalStatus(x["status"]),
                 owner_approved_by=x["owner_approved_by"],
                 owner_approved_at=dt(x["owner_approved_at"]),
+                execution_plan_digest=x.get("execution_plan_digest"),
             )
             engine._proposals[item.proposal_id] = item
         if set(engine._assessments) != set(engine._results):
