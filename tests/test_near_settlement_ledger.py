@@ -194,6 +194,7 @@ def test_owner_control_records_near_payout_only_from_accepted_order_terms(tmp_pa
             "expected_amount_atomic": "9500000",
             "token_decimals": 6,
             "currency": "USDC",
+            "accepted_amount": "9.5",
             "sender_account_id": SENDER,
         },
     }
