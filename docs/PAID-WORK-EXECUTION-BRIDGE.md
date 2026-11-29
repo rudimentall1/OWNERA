@@ -19,3 +19,14 @@ The dispatch module itself does not call marketplace start or submit endpoints. 
 ## Verification
 
 The dispatch path is covered by unit tests and was exercised on the server with the pinned `python:3.12-slim` image. The local smoke test created one artifact inside Docker, registered its SHA-256 digest, and submitted the local workforce task for review. This was a local test, not a marketplace order, delivery, or payment.
+
+
+## Execution authority and runtime completion
+
+A marketplace assignment snapshot is treated as untrusted/stale input. Immediately before execution, OWNERA re-reads the authenticated assignment feed and requires the remote status to remain `in_progress`. The execution spec must carry owner-approval metadata bound to the exact lowercase SHA-256 execution-plan digest; the worker request and runtime result must preserve that digest.
+
+The approval metadata is an audit binding, not a cryptographic signature. The code path that constructs the spec must be the authenticated owner-approval boundary. MainAgentCycle does not yet create or dispatch these specs automatically.
+
+The Docker worker uses a long-lived isolated container only as a workspace. The task itself runs through `docker exec`, and the Docker daemon's process exit status determines success. A file written by the untrusted workload can no longer forge the completion status. Timeouts kill the container before cleanup.
+
+All task artifacts are durably stored before delivery. If inline Markdown would exceed the marketplace limit, the outbox stores a compact manifest and the original artifacts are uploaded as files, so retry does not require rerunning the worker.
