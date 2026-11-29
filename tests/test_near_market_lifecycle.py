@@ -316,7 +316,6 @@ def test_oversized_text_artifacts_produce_recoverable_manifest_delivery(tmp_path
     from ownera.artifact_registry import SQLiteArtifactRegistry
     from ownera.near_market_lifecycle import (
         _compose_text_deliverable,
-        _init_delivery_outbox,
         _persist_delivery,
     )
 
