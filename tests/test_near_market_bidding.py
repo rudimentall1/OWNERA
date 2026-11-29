@@ -75,6 +75,7 @@ def test_dry_run_never_submits_and_skips_already_bid_jobs(tmp_path):
         jobs=[_job(), _job(jobId="job-2")],
         bids=[{"jobId": "job-1", "status": "pending"}],
         assignments=[],
+        now=datetime(2026, 11, 1, tzinfo=timezone.utc),
     )
     assert report["mode"] == "dry_run"
     assert report["eligible"] == [
@@ -157,6 +158,7 @@ def test_live_cycle_submits_only_policy_bounded_bid_and_audits_it(tmp_path, monk
         bids=[],
         assignments=[],
         proposal_factory=lambda job, amount: f"Bid: {amount} USDC. I will deliver the research report.",
+        now=datetime(2026, 11, 1, tzinfo=timezone.utc),
     )
 
     assert calls == [
