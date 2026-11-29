@@ -39,7 +39,10 @@ class ExecutionRoute:
                 raise ValueError(f"{name} is required")
         if not isinstance(self.capabilities, frozenset) or not self.capabilities:
             raise ValueError("route capabilities must be a non-empty frozenset")
-        if any(not isinstance(item, str) or not item.strip() for item in self.capabilities):
+        if any(
+            not isinstance(item, str) or not item.strip()
+            for item in self.capabilities
+        ):
             raise ValueError("route capabilities must contain non-empty strings")
 
 
@@ -64,7 +67,10 @@ class ExecutionPlan:
         for name, values in collections.items():
             if not isinstance(values, tuple) or not values:
                 raise ValueError(f"{name} must be a non-empty tuple")
-            if any(not isinstance(item, str) or not item.strip() for item in values):
+            if any(
+                not isinstance(item, str) or not item.strip()
+                for item in values
+            ):
                 raise ValueError(f"{name} must contain non-empty strings")
         if not isinstance(self.budget_limit, str) or not self.budget_limit.strip():
             raise ValueError("budget_limit is required")
@@ -109,7 +115,11 @@ def check_execution_readiness(
     plan: ExecutionPlan | None,
 ) -> ReadinessResult:
     """Return READY only when a complete, available, capable route exists."""
-    required = frozenset(item.strip() for item in required_capabilities if isinstance(item, str) and item.strip())
+    required = frozenset(
+        item.strip()
+        for item in required_capabilities
+        if isinstance(item, str) and item.strip()
+    )
     reasons: list[str] = []
     if not required:
         reasons.append("required_capabilities_missing")
