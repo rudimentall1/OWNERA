@@ -18,8 +18,6 @@ from ownera.commercial_repository import SQLiteCommercialRepository
 from ownera.execution_readiness import ExecutionPlan
 from ownera.plan_binding import PlanBindingError, require_same_plan
 
-
-
 class PersistentCommercialEngine:
     """Persists each successful commercial transition as a versioned snapshot."""
 
