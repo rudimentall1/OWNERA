@@ -16,6 +16,11 @@ PR #5 is the integration PR. PR #8 remains a separate draft branch; its plan-bin
 - Persistent plan-bound qualification, proposal drafting, and owner approval.
 - Digest carried through customer acceptance evidence, workforce tasks, worker execution requests/results, task submission, and quality-gate reports.
 - Worker submission rejects a result whose plan digest differs from the approved task plan.
+- NEAR assignment execution now requires owner-approval metadata bound to the exact plan digest and revalidates the live assignment state immediately before execution.
+- Docker worker completion now uses the Docker exec process exit status rather than a writable workspace marker.
+- Marketplace bid/assignment/job feeds are paginated before commitment limits are evaluated.
+- USDC proposal drafts are accepted consistently with USDC opportunity intake.
+- Oversized text artifacts fall back to a compact manifest so the durable delivery outbox can upload the original artifacts.
 - Existing owner evidence gate remains active for proposal drafting when configured.
 
 ## Verification
@@ -28,7 +33,7 @@ The separate plan-binding branch passed run #505:
 - Ruff passed.
 - Pytest: 252 passed, 9 skipped.
 
-Latest combined CI run #567: Ruff passed; pytest 385 passed, 9 skipped. The branch is still a draft and has not been deployed or run on Gensyn2.
+Latest integrated CI run #585: Ruff passed; pytest 394 passed, 9 skipped. The branch is still a draft and has not been deployed or run on Gensyn2.
 
 ## Server target
 
@@ -37,7 +42,7 @@ Gensyn2 is Ubuntu 22.04.5 LTS, 16 vCPU AMD Ryzen 9 5950X, 47 GiB RAM, 16 GiB swa
 ## Current blockers
 
 1. Combined integration needs a fresh full CI run and any resulting failures fixed.
-2. The scheduled Main Agent cycle exists, but a trusted planner/spec provider and automatic worker dispatch are not yet integrated. It deliberately does not execute assignments.
+2. The scheduled Main Agent cycle exists, but it does not yet obtain owner-approved executable specs from a trusted planner/provider or dispatch them automatically. The lower-level execution and delivery bridge exists but is not yet orchestrated by MainAgentCycle.
 3. Real marketplace bidding is fail-closed by default and must remain disabled until owner configuration, budget, terms, and worker readiness are verified.
 4. The NEAR verifier/ledger path exists, but actual marketplace payout-rail mapping and realized P&L reconciliation remain incomplete.
 5. No production server startup has been verified; existing services and data must be inventoried before deployment.
