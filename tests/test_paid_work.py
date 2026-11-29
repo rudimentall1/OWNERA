@@ -119,3 +119,31 @@ def test_paid_work_ingest_requires_evidence_refs(tmp_path):
     payload["evidence_refs"] = []
     with pytest.raises(ValueError, match="evidence"):
         PaidWorkPipeline(tmp_path / "ownera.sqlite3").ingest(payload)
+
+
+
+def test_paid_work_proposal_accepts_usdc_payment_rail(tmp_path):
+    listing = _listing()
+    listing["currency"] = "USDC"
+    pipeline = PaidWorkPipeline(tmp_path / "usdc.sqlite3")
+    opportunity, _ = pipeline.ingest(listing)
+    result = pipeline.assess(
+        opportunity.opportunity_id,
+        delivery_cost=Decimal("1000"),
+        platform_fee_rate=Decimal("0.10"),
+        contingency_rate=Decimal("0.10"),
+        win_probability=Decimal("0.50"),
+        minimum_net_margin=Decimal("0.20"),
+        terms_reviewed=True,
+        eligibility_confirmed=True,
+    )
+    assert result.status.value == "QUALIFIED"
+    proposal = pipeline.draft_proposal({
+        "opportunity_id": str(opportunity.opportunity_id),
+        "scope": "Deliver the bounded research task.",
+        "acceptance_criteria": ["Report is complete"],
+        "delivery_plan": ["Research", "Verify", "Deliver"],
+        "quote_amount": "12000",
+        "currency": "USDC",
+    })
+    assert proposal.currency == "USDC"
