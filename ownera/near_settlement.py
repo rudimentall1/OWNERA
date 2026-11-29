@@ -73,9 +73,9 @@ class NearNep141SettlementVerifier:
             (token_contract, "token_contract"),
             (recipient_account_id, "recipient_account_id"),
         ):
-            self._require(_ACCOUNT_ID.fullmatch(value) is not None, f"invalid {label}")
+            self._require(2 <= len(value) <= 64 and _ACCOUNT_ID.fullmatch(value) is not None, f"invalid {label}")
         if expected_sender_account_id is not None:
-            self._require(_ACCOUNT_ID.fullmatch(expected_sender_account_id) is not None, "invalid expected_sender_account_id")
+            self._require(2 <= len(expected_sender_account_id) <= 64 and _ACCOUNT_ID.fullmatch(expected_sender_account_id) is not None, "invalid expected_sender_account_id")
         self._require(
             isinstance(expected_amount_atomic, str)
             and _ATOMIC_AMOUNT.fullmatch(expected_amount_atomic) is not None
