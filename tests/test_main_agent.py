@@ -91,3 +91,25 @@ def test_main_agent_bounds_source_and_research_limits(tmp_path):
         MainAgentCycle(tmp_path / "ownera.sqlite3", openradar_limit=501)
     with pytest.raises(ValueError, match="max_research_sources"):
         MainAgentCycle(tmp_path / "ownera.sqlite3", max_research_sources=51)
+
+
+
+def test_main_agent_skips_near_market_calls_without_credentials(tmp_path, monkeypatch):
+    monkeypatch.delenv("NEAR_AGENT_MARKET_API_TOKEN", raising=False)
+    steps = _steps()
+    for name in (
+        "sync_near_market",
+        "sync_near_assignments",
+        "bid_near_market",
+        "retry_prepared_deliveries",
+    ):
+        steps.pop(name)
+    report = MainAgentCycle(
+        tmp_path / "ownera.sqlite3",
+        step_overrides=steps,
+    ).run_once()
+
+    by_name = {item["name"]: item for item in report["steps"]}
+    assert by_name["sync_near_market"]["status"] == "SKIPPED"
+    assert by_name["sync_near_assignments"]["status"] == "SKIPPED"
+    assert by_name["bid_near_market"]["status"] == "SKIPPED"
