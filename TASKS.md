@@ -1,0 +1,26 @@
+# OWNERA Tasks
+
+## Active
+
+- [ ] Run full CI on the integrated branch and fix combined integration failures.
+- [ ] Implement a persistent Main Agent/control-loop process that coordinates discovery, planning, workers, review, and recovery.
+- [ ] Connect worker runtime execution to workforce task transitions and content-addressed artifact registration.
+- [ ] Complete an end-to-end paid-work flow from discovery through owner-approved bid, assignment, execution, evidence review, delivery, and settlement reconciliation.
+- [ ] Add independent payment-provider/chain verification and realized revenue/cost accounting.
+- [ ] Add deployment smoke checks and service health/restart tests for Ubuntu 22.04.
+- [ ] Inventory existing Gensyn2 OWNERA services and data before any production migration.
+
+## Completed in integration branch
+
+- [x] Read-only Immunefi and OpenRadar discovery adapters with evidence capture.
+- [x] Paid-work intake and conservative economic qualification.
+- [x] NEAR Agent Market synchronization, assignment ingestion, research collection, dossier generation, bounded bidding, and delivery retry workflow.
+- [x] CLI package entrypoint.
+- [x] Deterministic execution-readiness gate.
+- [x] Stable digest derived from the actual ExecutionPlan.
+- [x] Plan-bound persistent qualification, proposal drafting, and owner approval.
+- [x] Approved digest carried into order evidence and workforce task snapshots.
+- [x] Worker request/result carry plan digest; task submission rejects mismatches.
+- [x] Quality-gate reports preserve the approved digest.
+- [x] Standalone paid-work branch CI passed: 340 passed, 9 skipped.
+- [x] Standalone plan-binding branch CI passed: 252 passed, 9 skipped.
