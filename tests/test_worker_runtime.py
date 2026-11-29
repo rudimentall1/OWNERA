@@ -234,3 +234,51 @@ def test_request_rejects_malformed_execution_plan_digest():
             ("python", "-V"),
             execution_plan_digest="not-a-digest",
         )
+
+
+
+def test_run_container_uses_docker_exit_status_not_workspace_marker(monkeypatch):
+    from subprocess import CompletedProcess
+
+    runtime = DockerWorkerRuntime(IMAGE)
+    captured = {}
+
+    def fake_run(args, **kwargs):
+        captured["args"] = args
+        captured.update(kwargs)
+        return CompletedProcess(args, 17, stdout=b"worker output", stderr=b"real failure")
+
+    monkeypatch.setattr("ownera.worker_runtime.subprocess.run", fake_run)
+    status, exit_code, stdout, stderr = runtime._run_container(
+        ["/usr/bin/docker", "run", "--name", "ownera-worker-test", IMAGE, "sh", "-c", "echo forged-marker"],
+        "ownera-worker-test",
+        30,
+    )
+
+    assert status == "FAILED"
+    assert exit_code == 17
+    assert stdout == b"worker output"
+    assert stderr == b"real failure"
+    assert "-d" not in captured["args"]
+    assert captured["timeout"] == 30
+
+
+def test_run_container_timeout_is_reported_and_cannot_be_forged_by_workspace_file(monkeypatch):
+    from subprocess import TimeoutExpired
+
+    runtime = DockerWorkerRuntime(IMAGE)
+
+    def fake_run(args, **kwargs):
+        raise TimeoutExpired(args, kwargs["timeout"], output=b"partial", stderr=b"")
+ 
+    monkeypatch.setattr("ownera.worker_runtime.subprocess.run", fake_run)
+    status, exit_code, stdout, stderr = runtime._run_container(
+        ["/usr/bin/docker", "run", "--name", "ownera-worker-test", IMAGE, "sh", "-c", "touch /workspace/.ownera_exit"],
+        "ownera-worker-test",
+        1,
+    )
+
+    assert status == "TIMED_OUT"
+    assert exit_code is None
+    assert stdout == b"partial"
+    assert b"wall-time limit" in stderr
