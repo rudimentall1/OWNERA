@@ -11,7 +11,6 @@ from ownera.settlement import (
     SQLiteSettlementLedger,
 )
 
-
 SIGNER = "marketplace.near"
 TOKEN = "usdc.near"
 SENDER = "treasury.near"
