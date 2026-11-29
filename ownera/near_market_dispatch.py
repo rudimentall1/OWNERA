@@ -61,7 +61,7 @@ class AssignmentExecutionSpec:
         if self.approved_plan_digest != digest:
             raise ValueError("execution request digest does not match owner-approved plan")
         try:
-            approved_at = datetime.fromisoformat(self.approved_at.replace("Z", "+00:00"))
+            approved_at = datetime.fromisoformat(self.approved_at)
         except ValueError as exc:
             raise ValueError("approved_at must be an ISO-8601 timestamp") from exc
         if approved_at.tzinfo is None:
