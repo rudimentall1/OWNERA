@@ -28,7 +28,7 @@ The separate plan-binding branch passed run #505:
 - Ruff passed.
 - Pytest: 252 passed, 9 skipped.
 
-**The combined branch has not yet been tested after integration.** These independent green runs are not evidence that the combined branch is green.
+Latest combined CI run #565: Ruff passed; pytest 385 passed, 9 skipped. The branch is still a draft and has not been deployed or run on Gensyn2.
 
 ## Server target
 
