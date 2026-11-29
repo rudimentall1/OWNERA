@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 from ownera.evidence_registry import SQLiteOpportunityEvidenceRegistry
+from ownera.main_agent import MainAgentCycle
 from ownera.near_market import sync_paid_work
 from ownera.near_market_assignments import sync_assignments
 from ownera.near_market_bidding import BidPolicy, run_bid_cycle
@@ -277,6 +278,18 @@ def _qualify_paid_work(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_agent_cycle(args: argparse.Namespace) -> int:
+    report = MainAgentCycle(
+        args.database,
+        openradar_limit=args.openradar_limit,
+        max_research_sources=args.max_research_sources,
+        submit_bids=args.submit_bids,
+        resume_deliveries=args.resume_deliveries,
+    ).run_once()
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 1 if report["status"] == "PARTIAL" else 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ownera",
@@ -323,6 +336,24 @@ def build_parser() -> argparse.ArgumentParser:
     qualify.add_argument("--model", default=os.environ.get("OWNERA_SCOUT_MODEL", "qwen2.5:0.5b"))
     qualify.add_argument("--timeout", type=float, default=180)
     qualify.set_defaults(handler=_qualify_paid_work)
+
+    agent = commands.add_parser(
+        "agent",
+        help="run a deterministic Main Agent discovery and reconciliation cycle",
+    )
+    agent_commands = agent.add_subparsers(dest="agent_command", required=True)
+    cycle = agent_commands.add_parser(
+        "cycle",
+        help="run independent discovery/reconciliation steps; no worker execution",
+    )
+    cycle.add_argument("--database", default=default_db)
+    cycle.add_argument("--openradar-limit", type=int, default=100)
+    cycle.add_argument("--max-research-sources", type=int, default=12)
+    cycle.add_argument("--resume-deliveries", action="store_true",
+                       help="retry previously prepared marketplace deliveries")
+    cycle.add_argument("--submit-bids", action="store_true",
+                       help="submit eligible bids; requires OWNERA_NEAR_BIDDING_ENABLED=true")
+    cycle.set_defaults(handler=_run_agent_cycle)
 
     paid = commands.add_parser("paid-work", help="manage the manual-first paid-work pipeline")
     paid_commands = paid.add_subparsers(dest="paid_work_command", required=True)
