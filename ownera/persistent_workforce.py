@@ -90,6 +90,7 @@ class PersistentWorkforce:
                         "currency": task.currency,
                         "acceptance_criteria": list(task.acceptance_criteria),
                         "dependencies": [str(item) for item in task.dependencies],
+                        "execution_plan_digest": task.execution_plan_digest,
                     }
                     for task in tasks
                 ]
@@ -168,6 +169,10 @@ class PersistentWorkforce:
                 "actual_cost": str(actual_cost),
                 "artifact_refs": list(artifact_refs),
                 "result_summary": summary,
+                "execution_plan_digest": next(
+                    (item.execution_plan_digest for item in self._engine.tasks if item.task_id == task_id),
+                    None,
+                ),
             },
         )
 
@@ -195,6 +200,10 @@ class PersistentWorkforce:
                 "accepted": accepted,
                 "findings": list(findings),
                 "reviewed_at": (now.isoformat() if now else None),
+                "execution_plan_digest": next(
+                    (item.execution_plan_digest for item in self._engine.tasks if item.task_id == task_id),
+                    None,
+                ),
             },
         )
 
