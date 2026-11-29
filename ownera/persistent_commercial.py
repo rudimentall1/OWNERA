@@ -97,8 +97,22 @@ class PersistentCommercialEngine:
     def assess(
         self, assessment: CommercialAssessment, *, now: datetime | None = None
     ) -> QualificationResult:
-        return self.assess_with_plan(
-            assessment, execution_plan_digest=None, now=now
+        payload = {
+            "opportunity_id": str(assessment.opportunity_id),
+            "estimated_delivery_cost": str(assessment.estimated_delivery_cost),
+            "platform_fee_rate": str(assessment.platform_fee_rate),
+            "contingency_rate": str(assessment.contingency_rate),
+            "win_probability": str(assessment.win_probability),
+            "minimum_net_margin": str(assessment.minimum_net_margin),
+            "terms_reviewed": assessment.terms_reviewed,
+            "eligibility_confirmed": assessment.eligibility_confirmed,
+            "execution_plan_digest": None,
+        }
+        return self._execute(
+            lambda: self._engine.assess(assessment, now=now),
+            event_type="OpportunityAssessed",
+            aggregate_id="primary",
+            payload=payload,
         )
 
     def assess_with_plan(
