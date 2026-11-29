@@ -1,12 +1,12 @@
 """Canonical execution-plan binding across commercial lifecycle stages."""
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass
-from enum import Enum
 import hashlib
 import json
 import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from enum import Enum
 
 
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
