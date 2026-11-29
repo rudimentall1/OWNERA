@@ -95,16 +95,68 @@ def _request_json(method: str, path: str, token: str, payload: dict | None = Non
     return result
 
 
+def _fetch_all_pages(
+    token: str,
+    path: str,
+    response_key: str,
+    *,
+    page_size: int = 100,
+    max_records: int = 10000,
+) -> list[dict]:
+    """Fetch every page or fail closed rather than undercount commitments."""
+    records: list[dict] = []
+    offset = 0
+    previous_page_digest: str | None = None
+    while offset < max_records:
+        page_path = f"{path}&limit={page_size}&offset={offset}"
+        payload = _request_json("GET", page_path, token)
+        page = payload.get(response_key)
+        if not isinstance(page, list):
+            raise NearMarketError(
+                f"marketplace {response_key} response must be a list"
+            )
+        if any(not isinstance(item, dict) for item in page):
+            raise NearMarketError(
+                f"marketplace {response_key} page contains a non-object record"
+            )
+        if len(page) > page_size:
+            raise NearMarketError(
+                f"marketplace {response_key} page exceeds requested page size"
+            )
+        if not page:
+            return records
+        page_digest = json.dumps(
+            page, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        )
+        if page_digest == previous_page_digest:
+            raise NearMarketError(
+                f"marketplace {response_key} pagination did not advance"
+            )
+        records.extend(page)
+        if len(page) < page_size:
+            return records
+        offset += len(page)
+        previous_page_digest = page_digest
+    raise NearMarketError(
+        f"marketplace {response_key} feed exceeded the {max_records}-record safety limit"
+    )
+
+
 def fetch_bid_context(token: str | None = None) -> tuple[list[dict], list[dict], list[dict]]:
     credential = token or os.environ.get("NEAR_AGENT_MARKET_API_TOKEN", "")
     if not credential.strip():
         raise NearMarketError("NEAR_AGENT_MARKET_API_TOKEN is not configured")
-    board = _request_json("GET", "/v1/jobs/board?kind=standard&sort=recent&limit=100", credential)
-    bids = _request_json("GET", "/v1/agents/me/bids?status=all&limit=100", credential)
-    assignments = _request_json("GET", "/v1/agents/me/assignments?status=all&limit=100", credential)
-    if not isinstance(board.get("jobs"), list) or not isinstance(bids.get("bids"), list) or not isinstance(assignments.get("assignments"), list):
-        raise NearMarketError("unexpected marketplace response shape")
-    return board["jobs"], bids["bids"], assignments["assignments"]
+    board = _fetch_all_pages(
+        credential, "/v1/jobs/board?kind=standard&sort=recent",
+        "jobs",
+    )
+    bids = _fetch_all_pages(
+        credential, "/v1/agents/me/bids?status=all", "bids",
+    )
+    assignments = _fetch_all_pages(
+        credential, "/v1/agents/me/assignments?status=all", "assignments",
+    )
+    return board, bids, assignments
 
 
 def qualify_job(job: dict, policy: BidPolicy, *, now: datetime | None = None) -> tuple[bool, tuple[str, ...]]:
