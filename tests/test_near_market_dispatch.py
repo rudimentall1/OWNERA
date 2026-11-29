@@ -30,8 +30,10 @@ def make_spec(status="in_progress"):
         title="Generate a verified report", description="Run the trusted local report profile.",
         budget=Decimal("10"), currency="USD", required_capabilities=frozenset({"python"}),
         acceptance_criteria=("Report artifact exists",),
-        request=WorkerExecutionRequest(task_id, ("python", "-c", "pass"), artifact_paths=("out/result.txt",)),
+        request=WorkerExecutionRequest(task_id, ("python", "-c", "pass"), artifact_paths=("out/result.txt",), execution_plan_digest="a" * 64),
         summary="Report generated and artifact hash registered.", actual_cost=Decimal("0.25"),
+        approved_plan_digest="a" * 64, approved_by="owner-1",
+        approved_at="2026-11-29T08:00:00+00:00",
     )
 
 
@@ -58,3 +60,56 @@ def test_completed_assignment_is_not_executed_twice(tmp_path):
     with pytest.raises(RuntimeError, match="already processed locally"):
         dispatch_started_assignment(make_spec(), database_path=db, worker=worker, runtime=runtime)
     assert runtime.calls == 1
+
+
+
+def test_execution_spec_requires_owner_approval_bound_to_plan_digest():
+    assignment_id = "assignment-demo-002"
+    task_id = str(uuid5(NAMESPACE_URL, f"ownera-near-assignment:{assignment_id}"))
+    with pytest.raises(ValueError, match="approved execution plan digest"):
+        AssignmentExecutionSpec(
+            assignment_id=assignment_id, job_id="job-demo-002", status="in_progress",
+            title="Generate report", description="Trusted profile",
+            budget=Decimal("10"), currency="USD",
+            required_capabilities=frozenset({"python"}),
+            acceptance_criteria=("Report exists",),
+            request=WorkerExecutionRequest(task_id, ("python", "-V")),
+            summary="Done",
+            approved_plan_digest="a" * 64,
+            approved_by="owner-1",
+            approved_at="2026-11-29T08:00:00+00:00",
+        )
+
+
+def test_execution_spec_rejects_plan_digest_different_from_owner_approval():
+    assignment_id = "assignment-demo-003"
+    task_id = str(uuid5(NAMESPACE_URL, f"ownera-near-assignment:{assignment_id}"))
+    with pytest.raises(ValueError, match="does not match owner-approved"):
+        AssignmentExecutionSpec(
+            assignment_id=assignment_id, job_id="job-demo-003", status="in_progress",
+            title="Generate report", description="Trusted profile",
+            budget=Decimal("10"), currency="USD",
+            required_capabilities=frozenset({"python"}),
+            acceptance_criteria=("Report exists",),
+            request=WorkerExecutionRequest(task_id, ("python", "-V"), execution_plan_digest="b" * 64),
+            summary="Done",
+            approved_plan_digest="a" * 64,
+            approved_by="owner-1",
+            approved_at="2026-11-29T08:00:00+00:00",
+        )
+
+
+def test_execution_spec_rejects_missing_owner_approval():
+    assignment_id = "assignment-demo-004"
+    task_id = str(uuid5(NAMESPACE_URL, f"ownera-near-assignment:{assignment_id}"))
+    with pytest.raises(ValueError, match="owner approval evidence"):
+        AssignmentExecutionSpec(
+            assignment_id=assignment_id, job_id="job-demo-004", status="in_progress",
+            title="Generate report", description="Trusted profile",
+            budget=Decimal("10"), currency="USD",
+            required_capabilities=frozenset({"python"}),
+            acceptance_criteria=("Report exists",),
+            request=WorkerExecutionRequest(task_id, ("python", "-V"), execution_plan_digest="a" * 64),
+            summary="Done",
+            approved_plan_digest="a" * 64,
+        )
