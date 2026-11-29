@@ -39,5 +39,5 @@ Gensyn2 is Ubuntu 22.04.5 LTS, 16 vCPU AMD Ryzen 9 5950X, 47 GiB RAM, 16 GiB swa
 1. Combined integration needs a fresh full CI run and any resulting failures fixed.
 2. The CLI exists, but a long-running Main Agent/control-loop process is not yet implemented.
 3. Real marketplace bidding is fail-closed by default and must remain disabled until owner configuration, budget, terms, and worker readiness are verified.
-4. Independent payment-provider/chain settlement verification and realized P&L reconciliation remain incomplete.
+4. The NEAR verifier/ledger path exists, but actual marketplace payout-rail mapping and realized P&L reconciliation remain incomplete.
 5. No production server startup has been verified; existing services and data must be inventoried before deployment.
