@@ -176,3 +176,18 @@ ownera paid-work draft --payload-file proposal.json
 ```
 
 It captures evidence-backed listings, calculates conservative economics, and prepares owner-reviewable proposal drafts. It does not scrape marketplaces, contact customers, submit proposals, execute work, or record revenue. See [Paid Work MVP](docs/PAID-WORK-MVP.md).
+
+
+## Main Agent cycle
+
+The deterministic Main Agent cycle coordinates independent discovery and reconciliation steps. It captures Immunefi/OpenRadar evidence, syncs NEAR Agent Market jobs and assignments, builds research dossiers, ranks captured Immunefi opportunities, and runs the bid policy in dry-run mode.
+
+```bash
+ownera agent cycle --database /var/lib/ownera/ownera.sqlite3
+```
+
+A cycle persists a JSON report and SHA-256 digest in the local database. A failed source does not prevent later independent steps from running.
+
+Live bidding is not enabled by default. It requires both the explicit `--submit-bids` flag and `OWNERA_NEAR_BIDDING_ENABLED=true`. Retrying prepared marketplace deliveries is also opt-in with `--resume-deliveries`. The scheduled systemd unit intentionally uses neither flag.
+
+The cycle does not generate trusted execution plans, run workers, or claim revenue. Worker execution still requires an explicit trusted `AssignmentExecutionSpec`, and settlement is counted only after independent verification and reconciliation.
