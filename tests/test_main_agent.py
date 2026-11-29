@@ -23,7 +23,8 @@ def _steps():
     return {name: (lambda name=name: {"completed": name}) for name in STEP_NAMES}
 
 
-def test_main_agent_runs_independent_steps_and_persists_integrity_digest(tmp_path):
+def test_main_agent_runs_independent_steps_and_persists_integrity_digest(tmp_path, monkeypatch):
+    monkeypatch.setenv("NEAR_AGENT_MARKET_API_TOKEN", "test-token")
     database = tmp_path / "ownera.sqlite3"
     report = MainAgentCycle(
         database,
@@ -46,7 +47,8 @@ def test_main_agent_runs_independent_steps_and_persists_integrity_digest(tmp_pat
     assert hashlib.sha256(row[0].encode("utf-8")).hexdigest() == row[1]
 
 
-def test_main_agent_continues_after_one_step_fails(tmp_path):
+def test_main_agent_continues_after_one_step_fails(tmp_path, monkeypatch):
+    monkeypatch.setenv("NEAR_AGENT_MARKET_API_TOKEN", "test-token")
     steps = _steps()
 
     def fail():
