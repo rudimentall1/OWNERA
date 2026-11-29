@@ -10,10 +10,10 @@ import hashlib
 import json
 import os
 import sqlite3
+from collections.abc import Callable
 from dataclasses import asdict, is_dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
 from uuid import uuid4
 
 from ownera.evidence_registry import SQLiteOpportunityEvidenceRegistry
