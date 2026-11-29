@@ -374,5 +374,8 @@ def test_order_handoff_carries_approved_plan_digest_into_durable_evidence(tmp_pa
     )
 
     assert handoff.execution_plan_digest == digest
+    assert all(task.execution_plan_digest == digest for task in workforce.tasks)
+    restored = PersistentWorkforce(database)
+    assert all(task.execution_plan_digest == digest for task in restored.tasks)
     evidence = workforce.repository.load_order_acceptance_evidence(order.order_id)
     assert evidence["execution_plan_digest"] == digest
