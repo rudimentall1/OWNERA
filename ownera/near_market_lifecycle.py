@@ -183,7 +183,17 @@ def _compose_text_deliverable(summary: str, records, registry) -> str:
         sections.append(f"## Artifact: {name}\n\nSHA-256: `{record.sha256}`\n\n{fence}text\n{decoded.rstrip()}\n{fence}")
     markdown = "\n\n".join(sections).strip() + "\n"
     if len(markdown.encode("utf-8")) > MAX_DELIVERABLE_BYTES:
-        raise NearMarketError("text artifacts exceed marketplace Markdown limit; use marketplace file upload")
+        # The PREPARING outbox path uploads every content-addressed artifact.
+        # Keep a compact manifest so large text outputs remain recoverable.
+        manifest = [f"# Delivery\\n\\n{summary.strip()}", "## Attached artifacts"]
+        manifest.extend(
+            f"- {PurePosixPath(record.artifact_name.replace('__', '/')).name} "
+            f"(SHA-256: `{record.sha256}`)"
+            for record in records
+        )
+        markdown = "\\n\\n".join(manifest).strip() + "\\n"
+        if len(markdown.encode("utf-8")) > MAX_DELIVERABLE_BYTES:
+            raise NearMarketError("artifact manifest exceeds marketplace Markdown limit")
     return markdown
 
 
