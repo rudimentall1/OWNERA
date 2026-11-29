@@ -7,6 +7,7 @@ from ownera.persistent_workforce import PersistentWorkforce
 from ownera.workforce import (
     TaskStatus,
     WorkerProfile,
+    WorkforceError,
     WorkTask,
 )
 from ownera.workforce_repository import SnapshotConflict
@@ -140,3 +141,48 @@ def test_event_version_conflict_rolls_back_workforce_snapshot(tmp_path):
     assert [event.event_type for event in restored.repository.event_store.load(
         "workforce", "primary"
     )] == ["UnexpectedExternalEvent"]
+
+
+
+def test_plan_bound_task_rejects_submission_with_changed_execution_digest(tmp_path):
+    digest = "c" * 64
+    workforce = PersistentWorkforce(tmp_path / "ownera.sqlite3")
+    workforce.register_worker(
+        WorkerProfile("builder", "backend", frozenset({"python"}))
+    )
+    task = WorkTask(
+        title="Bound implementation",
+        description="Implement the approved plan.",
+        required_capabilities=frozenset({"python"}),
+        budget_limit=Decimal("100"),
+        currency="EUR",
+        acceptance_criteria=("Tests pass",),
+        execution_plan_digest=digest,
+    )
+    workforce.add_task(task)
+    assigned = workforce.assign(task.task_id)
+    workforce.start(task.task_id, assigned.assigned_worker_id)
+
+    with pytest.raises(WorkforceError, match="does not match approved plan"):
+        workforce.submit(
+            task.task_id,
+            assigned.assigned_worker_id,
+            summary="Result from a changed plan",
+            artifact_refs=("sha256:" + "d" * 64,),
+            actual_cost=Decimal("20"),
+            execution_plan_digest="d" * 64,
+        )
+
+    assert workforce.tasks[0].status is TaskStatus.IN_PROGRESS
+    submitted = workforce.submit(
+        task.task_id,
+        assigned.assigned_worker_id,
+        summary="Result from the approved plan",
+        artifact_refs=("sha256:" + "e" * 64,),
+        actual_cost=Decimal("20"),
+        execution_plan_digest=digest,
+    )
+    assert submitted.status is TaskStatus.READY_FOR_REVIEW
+    event = workforce.repository.event_store.load("workforce", "primary")[-1]
+    assert event.payload["execution_plan_digest"] == digest
+    assert event.payload["task_execution_plan_digest"] == digest
