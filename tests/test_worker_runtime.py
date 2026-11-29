@@ -62,7 +62,7 @@ def test_container_has_no_network_or_host_writable_mount(monkeypatch):
     monkeypatch.setattr(runtime, "_resolve_docker", lambda: "/usr/bin/docker")
     captured = {}
 
-    def run(args, name, timeout):
+    def run(args, name, command, timeout):
         captured["args"] = args
         captured["timeout"] = timeout
         return "SUCCEEDED", 0, b"ok", b""
@@ -237,21 +237,23 @@ def test_request_rejects_malformed_execution_plan_digest():
 
 
 
-def test_run_container_uses_docker_exit_status_not_workspace_marker(monkeypatch):
+def test_run_container_uses_docker_exec_exit_status_not_workspace_marker(monkeypatch):
     from subprocess import CompletedProcess
 
     runtime = DockerWorkerRuntime(IMAGE)
-    captured = {}
+    calls = []
 
     def fake_run(args, **kwargs):
-        captured["args"] = args
-        captured.update(kwargs)
+        calls.append((args, kwargs))
+        if args[1] == "run":
+            return CompletedProcess(args, 0, stdout=b"container-id", stderr=b"")
         return CompletedProcess(args, 17, stdout=b"worker output", stderr=b"real failure")
 
     monkeypatch.setattr("ownera.worker_runtime.subprocess.run", fake_run)
     status, exit_code, stdout, stderr = runtime._run_container(
-        ["/usr/bin/docker", "run", "--name", "ownera-worker-test", IMAGE, "sh", "-c", "echo forged-marker"],
+        ["/usr/bin/docker", "run", "-d", "--name", "ownera-worker-test", IMAGE],
         "ownera-worker-test",
+        ("sh", "-c", "touch /workspace/.ownera_exit; exit 17"),
         30,
     )
 
@@ -259,22 +261,29 @@ def test_run_container_uses_docker_exit_status_not_workspace_marker(monkeypatch)
     assert exit_code == 17
     assert stdout == b"worker output"
     assert stderr == b"real failure"
-    assert "-d" not in captured["args"]
-    assert captured["timeout"] == 30
+    assert calls[0][1]["timeout"] == 30
+    assert calls[1][0][1:3] == ["exec", "--user"]
+    assert calls[1][1]["timeout"] == 30
 
-
-def test_run_container_timeout_is_reported_and_cannot_be_forged_by_workspace_file(monkeypatch):
-    from subprocess import TimeoutExpired
+def test_run_container_timeout_stops_container_even_if_workspace_marker_exists(monkeypatch):
+    from subprocess import CompletedProcess, TimeoutExpired
 
     runtime = DockerWorkerRuntime(IMAGE)
+    calls = []
 
     def fake_run(args, **kwargs):
-        raise TimeoutExpired(args, kwargs["timeout"], output=b"partial", stderr=b"")
- 
+        calls.append(args)
+        if args[1] == "run":
+            return CompletedProcess(args, 0, stdout=b"container-id", stderr=b"")
+        if args[1] == "exec":
+            raise TimeoutExpired(args, kwargs["timeout"], output=b"partial", stderr=b"")
+        return CompletedProcess(args, 0, stdout=b"", stderr=b"")
+
     monkeypatch.setattr("ownera.worker_runtime.subprocess.run", fake_run)
     status, exit_code, stdout, stderr = runtime._run_container(
-        ["/usr/bin/docker", "run", "--name", "ownera-worker-test", IMAGE, "sh", "-c", "touch /workspace/.ownera_exit"],
+        ["/usr/bin/docker", "run", "-d", "--name", "ownera-worker-test", IMAGE],
         "ownera-worker-test",
+        ("sh", "-c", "touch /workspace/.ownera_exit; sleep 60"),
         1,
     )
 
@@ -282,3 +291,5 @@ def test_run_container_timeout_is_reported_and_cannot_be_forged_by_workspace_fil
     assert exit_code is None
     assert stdout == b"partial"
     assert b"wall-time limit" in stderr
+    assert calls[-1][1] == "kill"
+
