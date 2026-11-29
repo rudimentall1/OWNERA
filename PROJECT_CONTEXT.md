@@ -28,7 +28,7 @@ The separate plan-binding branch passed run #505:
 - Ruff passed.
 - Pytest: 252 passed, 9 skipped.
 
-Latest combined CI run #565: Ruff passed; pytest 385 passed, 9 skipped. The branch is still a draft and has not been deployed or run on Gensyn2.
+Latest combined CI run #567: Ruff passed; pytest 385 passed, 9 skipped. The branch is still a draft and has not been deployed or run on Gensyn2.
 
 ## Server target
 
