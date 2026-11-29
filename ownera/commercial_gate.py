@@ -37,6 +37,7 @@ class GatedQualification:
     opportunity_id: UUID
     commercial: QualificationResult
     execution: ReadinessResult
+    plan_digest: str
 
 
 class GatedCommercialQualification:
@@ -53,11 +54,12 @@ class GatedCommercialQualification:
         plan: ExecutionPlan | None,
     ) -> GatedQualification:
         readiness = check_execution_readiness(required_capabilities, plan)
-        if not readiness.ready:
+        if not readiness.ready or plan is None:
             raise ExecutionReadinessError(readiness)
         result = self.engine.assess(assessment)
         return GatedQualification(
             opportunity_id=assessment.opportunity_id,
             commercial=result,
             execution=readiness,
+            plan_digest=plan.digest,
         )
