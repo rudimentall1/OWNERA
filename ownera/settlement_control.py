@@ -93,7 +93,7 @@ class OwnerSettlementControl:
             if any(payout.get(key) != value for key, value in expected.items()):
                 raise ValueError("payout details do not match accepted-order terms")
             currency = payout.get("currency")
-            accepted_amount = Decimal(evidence["accepted_amount"])
+            accepted_amount = Decimal(payout["accepted_amount"])
             expected_sender = payout.get("sender_account_id")
             if expected_sender is not None and not isinstance(expected_sender, str):
                 raise ValueError("accepted payout sender is invalid")
