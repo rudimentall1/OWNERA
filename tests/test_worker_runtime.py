@@ -74,6 +74,7 @@ def test_container_has_no_network_or_host_writable_mount(monkeypatch):
         WorkerExecutionRequest(
             "task-1", ("python", "-I", "-c", "print('ok')"),
             input_files={"src/main.py": b"print('hello')"},
+            execution_plan_digest="a" * 64,
         )
     )
     args = captured["args"]
@@ -88,6 +89,7 @@ def test_container_has_no_network_or_host_writable_mount(monkeypatch):
     assert "/var/run/docker.sock" not in " ".join(args)
     assert result.status == "SUCCEEDED"
     assert result.stdout == "ok"
+    assert result.execution_plan_digest == "a" * 64
     assert captured["timeout"] == runtime.limits.wall_seconds
 
 
@@ -230,3 +232,13 @@ def test_artifact_collection_copies_workspace_once_and_returns_regular_file(
     assert result == {"report/result.txt": b"verified"}
     assert len(calls) == 1
     assert calls[0][2] == "container-id:/workspace/."
+
+
+
+def test_request_rejects_malformed_execution_plan_digest():
+    with pytest.raises(ValueError, match="lowercase SHA-256"):
+        WorkerExecutionRequest(
+            "task-bound",
+            ("python", "-V"),
+            execution_plan_digest="not-a-digest",
+        )
