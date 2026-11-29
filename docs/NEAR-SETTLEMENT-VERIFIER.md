@@ -55,9 +55,11 @@ bank, refunds, chargebacks, or final spendable balance. A successful payout
 transfer is not proof that funds remain available after later reversals or
 withdrawals.
 
-The verifier is not yet wired into `SQLiteSettlementLedger`; existing ledger
-records remain `OWNER_ATTESTED` unless and until a separate integration changes
-the persisted verification level and adds end-to-end reconciliation tests.
+The verifier now feeds a separate `verified_near_payouts` table in `SQLiteSettlementLedger`. The table has a distinct `NEAR_RPC_VERIFIED` level, unique transaction hashes and idempotency keys, an append-only event aggregate, cumulative accepted-amount checks, and restart/integrity verification. It cannot be mixed with owner-attested receipts for the same order.
+
+`OwnerSettlementControl.record_near_payout` additionally requires an authenticated owner and canonical accepted-order payout terms. The accepted-order evidence must explicitly include a NEP-141 rail, signer, token contract, recipient, expected atomic amount, token decimals, payout currency, net accepted payout amount, and optional sender. The control rejects missing or mismatched terms before calling the verifier.
+
+This is still not wired to the NEAR Agent Market assignment lifecycle. The actual marketplace payout rail and its authoritative recipient/transaction details must be established before this adapter can be used for marketplace revenue. It must not be used to relabel a Stripe or unidentified USDC payout as NEAR-verified.
 
 ## Tests
 
