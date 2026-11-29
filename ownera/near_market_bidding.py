@@ -223,6 +223,7 @@ def run_bid_cycle(
     bids: list[dict] | None = None,
     assignments: list[dict] | None = None,
     proposal_factory=generate_proposal,
+    now: datetime | None = None,
 ) -> dict:
     rules = policy or BidPolicy.from_env()
     if not dry_run and not rules.enabled:
@@ -254,7 +255,7 @@ def run_bid_cycle(
         if job_id in known_jobs:
             output["skipped"].append({"job_id": job_id, "reason": "already_bid"})
             continue
-        eligible, reasons = qualify_job(job, rules)
+        eligible, reasons = qualify_job(job, rules, now=now)
         if not eligible:
             output["skipped"].append({"job_id": job_id, "reasons": list(reasons)})
             continue
