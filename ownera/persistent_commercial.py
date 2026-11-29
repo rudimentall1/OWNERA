@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import hashlib
 import json
 import re
-from datetime import datetime
 from uuid import UUID
 
 from ownera.commercial import (
