@@ -67,9 +67,16 @@ class MainAgentCycle:
             raise ValueError("openradar_limit must be between 1 and 500")
         if max_research_sources < 1 or max_research_sources > 50:
             raise ValueError("max_research_sources must be between 1 and 50")
+        marketplace_token_configured = bool(
+            os.environ.get("NEAR_AGENT_MARKET_API_TOKEN", "").strip()
+        )
         if submit_bids and os.environ.get("OWNERA_NEAR_BIDDING_ENABLED", "").lower() != "true":
             raise PermissionError(
                 "live bids require OWNERA_NEAR_BIDDING_ENABLED=true in the environment"
+            )
+        if (submit_bids or resume_deliveries) and not marketplace_token_configured:
+            raise PermissionError(
+                "live marketplace actions require NEAR_AGENT_MARKET_API_TOKEN"
             )
 
     def _default_steps(self) -> list[tuple[str, Callable[[], object]]]:
@@ -100,12 +107,19 @@ class MainAgentCycle:
                 dry_run=not self.submit_bids,
             )
 
-        steps: list[tuple[str, Callable[[], object]]] = [
+        marketplace_token_configured = bool(
+            os.environ.get("NEAR_AGENT_MARKET_API_TOKEN", "").strip()
+        )
+        steps: list[tuple[str, Callable[[], object] | None]] = [
             ("discover_immunefi", discover_immunefi),
             ("discover_openradar", discover_openradar),
-            ("sync_near_market", lambda: sync_paid_work(self.database_path).to_dict()),
+            ("sync_near_market", (
+                lambda: sync_paid_work(self.database_path).to_dict()
+            ) if marketplace_token_configured else None),
             ("rank_immunefi", rank),
-            ("sync_near_assignments", lambda: sync_assignments(self.database_path).to_dict()),
+            ("sync_near_assignments", (
+                lambda: sync_assignments(self.database_path).to_dict()
+            ) if marketplace_token_configured else None),
             (
                 "collect_near_research",
                 lambda: collect_active_assignment_sources(
@@ -116,7 +130,7 @@ class MainAgentCycle:
                 "build_near_research_dossiers",
                 lambda: build_active_assignment_dossiers(self.database_path),
             ),
-            ("bid_near_market", bid_cycle),
+            ("bid_near_market", bid_cycle if marketplace_token_configured else None),
         ]
         if self.resume_deliveries:
             from ownera.near_market_lifecycle import retry_pending_deliveries
