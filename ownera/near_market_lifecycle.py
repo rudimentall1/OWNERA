@@ -318,6 +318,11 @@ def execute_and_deliver_assignment(
         raise NearMarketError("only in_progress marketplace assignments can be executed")
     if spec.assignment_id != assignment_id or spec.job_id != job_id:
         raise NearMarketError("trusted execution spec does not match marketplace assignment")
+    remote_status = lifecycle.get_assignment_status(assignment_id)
+    if remote_status != "in_progress":
+        raise NearMarketError(
+            f"assignment is no longer executable in marketplace state {remote_status}"
+        )
     if assignment.get("startedAt") is None:
         lifecycle.start_assignment(assignment_id)
 
