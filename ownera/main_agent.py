@@ -160,7 +160,9 @@ class MainAgentCycle:
         results = []
         overrides = self.step_overrides
         for name, operation in self._default_steps():
-            if name in overrides:
+            if name == "retry_prepared_deliveries" and not self.resume_deliveries:
+                operation = None
+            elif name in overrides:
                 operation = overrides[name]
             if operation is None:
                 results.append({"name": name, "status": "SKIPPED", "reason": "not explicitly enabled"})
