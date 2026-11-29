@@ -71,10 +71,17 @@ class WorkerExecutionRequest:
     command: tuple[str, ...]
     input_files: Mapping[str, bytes] = field(default_factory=dict)
     artifact_paths: tuple[str, ...] = ()
+    execution_plan_digest: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.task_id, str) or not self.task_id.strip():
             raise ValueError("task_id is required")
+        if self.execution_plan_digest is not None and (
+            not isinstance(self.execution_plan_digest, str)
+            or len(self.execution_plan_digest) != 64
+            or any(char not in "0123456789abcdef" for char in self.execution_plan_digest)
+        ):
+            raise ValueError("execution_plan_digest must be a lowercase SHA-256 digest")
         if not self.command or any(
             not isinstance(part, str) or not part or "\x00" in part
             for part in self.command
@@ -103,6 +110,7 @@ class WorkerExecutionResult:
     stderr: str
     artifacts: Mapping[str, bytes]
     duration_seconds: float
+    execution_plan_digest: str | None = None
 
 
 def _safe_relative_path(value: str) -> PurePosixPath:
@@ -214,6 +222,7 @@ class DockerWorkerRuntime:
             stderr=stderr.decode("utf-8", errors="replace"),
             artifacts=artifacts,
             duration_seconds=max(0.0, time.monotonic() - started),
+            execution_plan_digest=request.execution_plan_digest,
         )
 
     def _resolve_docker(self) -> str:
