@@ -6,6 +6,8 @@ external side effects.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable
@@ -63,6 +65,25 @@ class ExecutionPlan:
             raise ValueError("inputs must contain non-empty values")
         if not self.budget_limit.strip():
             raise ValueError("budget_limit is required")
+
+    @property
+    def digest(self) -> str:
+        """Return a stable digest suitable for audit and approval binding."""
+        payload = {
+            "route_id": self.route.route_id,
+            "worker_id": self.route.worker_id,
+            "runtime_id": self.route.runtime_id,
+            "capabilities": sorted(self.route.capabilities),
+            "available": self.route.available,
+            "permitted": self.route.permitted,
+            "steps": list(self.steps),
+            "inputs": list(self.inputs),
+            "outputs": list(self.outputs),
+            "acceptance_criteria": list(self.acceptance_criteria),
+            "budget_limit": self.budget_limit,
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True)
