@@ -62,6 +62,7 @@ class WorkTask:
     artifact_refs: tuple[str, ...] = ()
     result_summary: str = ""
     reviewer_id: str | None = None
+    execution_plan_digest: str | None = None
 
     def __post_init__(self) -> None:
         if not self.title.strip() or not self.description.strip():
@@ -78,6 +79,12 @@ class WorkTask:
             raise ValueError("non-empty acceptance criteria are required")
         if self.task_id in self.dependencies:
             raise ValueError("task cannot depend on itself")
+        if self.execution_plan_digest is not None and (
+            not isinstance(self.execution_plan_digest, str)
+            or len(self.execution_plan_digest) != 64
+            or any(char not in "0123456789abcdef" for char in self.execution_plan_digest)
+        ):
+            raise ValueError("execution_plan_digest must be a lowercase SHA-256 digest")
 
 
 @dataclass(frozen=True)
@@ -137,6 +144,7 @@ class WorkforceEngine:
                     "artifact_refs": list(task.artifact_refs),
                     "result_summary": task.result_summary,
                     "reviewer_id": task.reviewer_id,
+                    "execution_plan_digest": task.execution_plan_digest,
                 }
                 for task in self._tasks.values()
             ],
@@ -192,6 +200,7 @@ class WorkforceEngine:
                 artifact_refs=tuple(item["artifact_refs"]),
                 result_summary=item["result_summary"],
                 reviewer_id=item["reviewer_id"],
+                execution_plan_digest=item.get("execution_plan_digest"),
             )
             engine.add_task(task)
             if task.status is not TaskStatus.PLANNED:
@@ -305,6 +314,7 @@ class WorkforceEngine:
         summary: str,
         artifact_refs: tuple[str, ...],
         actual_cost: Decimal,
+        execution_plan_digest: str | None = None,
     ) -> WorkTask:
         task = self._get_task(task_id)
         if task.status is not TaskStatus.IN_PROGRESS or task.assigned_worker_id != worker_id:
@@ -315,6 +325,8 @@ class WorkforceEngine:
             raise ValueError("at least one verifiable artifact reference is required")
         if actual_cost < 0:
             raise ValueError("actual_cost cannot be negative")
+        if execution_plan_digest != task.execution_plan_digest:
+            raise WorkforceError("execution result plan digest does not match approved plan")
         if actual_cost > task.budget_limit:
             raise WorkforceError("task budget exceeded; result requires owner review")
         updated = self._replace(
