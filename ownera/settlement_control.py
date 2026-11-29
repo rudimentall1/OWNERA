@@ -6,9 +6,9 @@ from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
-from .owner_control import AuthenticatedPrincipal, CredentialAuthenticator, OwnerControlError
 from ownera.near_settlement import NearNep141SettlementVerifier
 
+from .owner_control import AuthenticatedPrincipal, CredentialAuthenticator, OwnerControlError
 from .settlement import ReceiptRecord, SQLiteSettlementLedger, VerifiedNearReceipt
 
 
