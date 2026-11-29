@@ -67,12 +67,16 @@ class WorkerExecutionService:
             raise WorkerExecutionFailed("task must be IN_PROGRESS before runtime execution")
         if task.assigned_worker_id != worker_id:
             raise WorkerExecutionFailed("only the assigned worker may execute this task")
+        if request.execution_plan_digest != task.execution_plan_digest:
+            raise WorkerExecutionFailed("execution request plan digest differs from approved task plan")
         if actual_cost > task.budget_limit:
             raise WorkerExecutionFailed("declared execution cost exceeds the task budget")
 
         result = self.runtime.execute(request)
         if result.task_id != request.task_id:
             raise WorkerExecutionFailed("runtime returned a result for a different task")
+        if result.execution_plan_digest != task.execution_plan_digest:
+            raise WorkerExecutionFailed("runtime result plan digest differs from approved task plan")
         if result.status != "SUCCEEDED" or result.exit_code != 0:
             raise WorkerExecutionFailed(
                 f"worker execution did not succeed (status={result.status}, exit_code={result.exit_code})"
@@ -102,6 +106,7 @@ class WorkerExecutionService:
             summary=summary,
             artifact_refs=tuple(refs),
             actual_cost=actual_cost,
+            execution_plan_digest=result.execution_plan_digest,
         )
         return WorkerSubmission(
             task_id=task.task_id,
