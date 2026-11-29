@@ -16,6 +16,7 @@ from ownera.commercial import (
 )
 from ownera.commercial_repository import SQLiteCommercialRepository
 from ownera.execution_readiness import ExecutionPlan
+from ownera.plan_binding import PlanBindingError, require_same_plan
 
 
 
@@ -138,6 +139,74 @@ class PersistentCommercialEngine:
             event_type="OpportunityAssessed",
             aggregate_id="primary",
             payload=payload,
+        )
+
+    def _require_plan_digest(
+        self, *, event_type: str, subject_field: str, subject_id: str
+    ) -> str:
+        events = self.repository.event_store.load("commercial_pipeline", "primary")
+        for event in reversed(events):
+            if (
+                event.event_type == event_type
+                and event.payload.get(subject_field) == subject_id
+            ):
+                digest = event.payload.get("execution_plan_digest")
+                if not isinstance(digest, str):
+                    raise PlanBindingError(
+                        f"{event_type} is not bound to an execution plan"
+                    )
+                return digest
+        raise PlanBindingError(f"no {event_type} record exists for {subject_id}")
+
+    def draft_proposal_with_plan(
+        self, proposal: ProposalDraft, *, execution_plan: ExecutionPlan
+    ) -> ProposalDraft:
+        """Draft only when the proposal plan matches the qualified plan."""
+        expected = self._require_plan_digest(
+            event_type="OpportunityAssessed",
+            subject_field="opportunity_id",
+            subject_id=str(proposal.opportunity_id),
+        )
+        require_same_plan(expected, execution_plan.digest)
+        return self._execute(
+            lambda: self._engine.draft_proposal(proposal),
+            event_type="ProposalDrafted",
+            aggregate_id="primary",
+            payload={
+                "proposal_id": str(proposal.proposal_id),
+                "opportunity_id": str(proposal.opportunity_id),
+                "quote_amount": str(proposal.quote_amount),
+                "currency": proposal.currency,
+                "scope": proposal.scope,
+                "acceptance_criteria": list(proposal.acceptance_criteria),
+                "execution_plan_digest": execution_plan.digest,
+            },
+        )
+
+    def approve_proposal_with_plan(
+        self,
+        proposal_id: UUID,
+        owner_id: str,
+        *,
+        execution_plan: ExecutionPlan,
+        now: datetime | None = None,
+    ) -> ProposalDraft:
+        """Approve only the exact plan previously bound to the proposal draft."""
+        expected = self._require_plan_digest(
+            event_type="ProposalDrafted",
+            subject_field="proposal_id",
+            subject_id=str(proposal_id),
+        )
+        require_same_plan(expected, execution_plan.digest)
+        return self._execute(
+            lambda: self._engine.approve_proposal(proposal_id, owner_id, now=now),
+            event_type="ProposalOwnerApproved",
+            aggregate_id="primary",
+            payload={
+                "proposal_id": str(proposal_id),
+                "owner_id": owner_id,
+                "execution_plan_digest": execution_plan.digest,
+            },
         )
 
     def draft_proposal(self, proposal: ProposalDraft) -> ProposalDraft:
