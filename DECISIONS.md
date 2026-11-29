@@ -31,3 +31,8 @@ No server command is claimed or executed from this environment. Existing systemd
 ## 2026-11-29 — Verification honesty
 
 A green CI run on an individual branch is not evidence that the combined integration branch passes. Production readiness and code readiness are reported separately.
+
+
+## 2026-11-29 — Main Agent cycle is deterministic and safe by default
+
+The MainAgentCycle orchestrates read-only discovery, marketplace synchronization, assignment polling, research capture, dossier generation, and dry-run bidding. It persists a report for every cycle and continues independent steps after a failure. Live bidding and prepared-delivery retry require separate explicit CLI flags; the scheduled service uses neither. Worker execution is not inferred from marketplace descriptions and requires a trusted execution spec.
