@@ -6,7 +6,6 @@ import pytest
 
 from ownera.main_agent import MainAgentCycle
 
-
 STEP_NAMES = (
     "discover_immunefi",
     "discover_openradar",
