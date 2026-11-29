@@ -105,6 +105,7 @@ def dispatch_started_assignment(
             budget_limit=spec.budget,
             currency=spec.currency,
             acceptance_criteria=spec.acceptance_criteria,
+            execution_plan_digest=spec.request.execution_plan_digest,
         )
         workforce.add_task(task)
         workforce.assign(task_id)
