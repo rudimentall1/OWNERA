@@ -35,10 +35,12 @@ class ExecutionRoute:
             ("worker_id", self.worker_id),
             ("runtime_id", self.runtime_id),
         ):
-            if not value.strip():
+            if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} is required")
-        if not self.capabilities:
-            raise ValueError("route capabilities cannot be empty")
+        if not isinstance(self.capabilities, frozenset) or not self.capabilities:
+            raise ValueError("route capabilities must be a non-empty frozenset")
+        if any(not isinstance(item, str) or not item.strip() for item in self.capabilities):
+            raise ValueError("route capabilities must contain non-empty strings")
 
 
 @dataclass(frozen=True)
@@ -55,16 +57,22 @@ class ExecutionPlan:
     def __post_init__(self) -> None:
         collections = {
             "steps": self.steps,
+            "inputs": self.inputs,
             "outputs": self.outputs,
             "acceptance_criteria": self.acceptance_criteria,
         }
         for name, values in collections.items():
-            if not values or any(not item.strip() for item in values):
-                raise ValueError(f"{name} must contain non-empty values")
-        if any(not item.strip() for item in self.inputs):
-            raise ValueError("inputs must contain non-empty values")
-        if not self.budget_limit.strip():
+            if not isinstance(values, tuple) or not values:
+                raise ValueError(f"{name} must be a non-empty tuple")
+            if any(not isinstance(item, str) or not item.strip() for item in values):
+                raise ValueError(f"{name} must contain non-empty strings")
+        if not isinstance(self.budget_limit, str) or not self.budget_limit.strip():
             raise ValueError("budget_limit is required")
+        try:
+            if float(self.budget_limit) < 0:
+                raise ValueError("budget_limit cannot be negative")
+        except ValueError as exc:
+            raise ValueError("budget_limit must be a non-negative number") from exc
 
     @property
     def digest(self) -> str:
@@ -101,7 +109,7 @@ def check_execution_readiness(
     plan: ExecutionPlan | None,
 ) -> ReadinessResult:
     """Return READY only when a complete, available, capable route exists."""
-    required = frozenset(item.strip() for item in required_capabilities if item.strip())
+    required = frozenset(item.strip() for item in required_capabilities if isinstance(item, str) and item.strip())
     reasons: list[str] = []
     if not required:
         reasons.append("required_capabilities_missing")
