@@ -30,4 +30,4 @@
 - [x] Read-only NEAR NEP-141 payout verification with strict signer/token/recipient/amount checks.
 - [x] Separate NEAR_RPC_VERIFIED settlement records with idempotency, duplicate-transaction protection, accepted-amount caps, and hash-chained event verification.
 - [x] Owner settlement control requires canonical accepted-order payout terms before recording NEAR-verified receipts.
-- [x] Integrated branch CI run #565 passed: Ruff passed; 385 passed, 9 skipped.
+- [x] Integrated branch CI run #567 passed: Ruff passed; 385 passed, 9 skipped.
