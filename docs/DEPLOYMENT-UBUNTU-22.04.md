@@ -1,34 +1,37 @@
 # OWNERA deployment on Ubuntu 22.04
 
-## Target
+## Verified target
 
-- Ubuntu 22.04 LTS
-- Python 3.11 or newer in an isolated virtual environment
-- CPU-only worker runtime
-- Docker available for isolated workers
-- SQLite state under `/var/lib/ownera`
-- configuration under `/etc/ownera`
+- Ubuntu 22.04.5 LTS
+- 16 vCPU AMD Ryzen 9 5950X
+- 47 GiB RAM and 16 GiB swap
+- 400 GB virtual disk; approximately 291 GB available at inventory time
+- No NVIDIA GPU detected; base deployment must be CPU-only
+- Docker is installed
+- System Python is 3.10.12; OWNERA requires Python 3.11+
+- Existing OWNERA and unrelated systemd services are already running
 
-## Safety
+## Current deployment status
 
-Do not stop or replace existing OWNERA services until their unit files, environment files, ports, databases, and logs have been backed up and reviewed. The deployment must use a dedicated `ownera` user and a dedicated systemd unit. No private keys or payment credentials belong in the repository.
+**Not deployable as a standalone service yet.**
 
-## Installation contract
+The repository currently has no ownera/__main__.py, CLI entrypoint, or production commercial control-loop process. A systemd unit using python -m ownera would fail at startup. The earlier placeholder unit was removed rather than preserving a broken deployment instruction.
 
-```bash
-sudo apt-get update
-sudo apt-get install -y python3.11 python3.11-venv python3.11-dev docker.io
-sudo useradd --system --home /var/lib/ownera --shell /usr/sbin/nologin ownera || true
-sudo install -d -o ownera -g ownera /opt/ownera /var/lib/ownera /etc/ownera
-python3.11 -m venv /opt/ownera/.venv
-/opt/ownera/.venv/bin/python -m pip install --upgrade pip
-/opt/ownera/.venv/bin/pip install -e '.[dev]'
-```
+Do not install or enable a new OWNERA systemd service until a real application entrypoint exists and its startup/shutdown behavior is covered by tests.
 
-## Verification
+## Required deployment work
 
-Run `ruff check .` and `pytest -q` before enabling systemd. Verify the actual CI result for the deployed commit. Server startup is not verified by this document; it requires access to the target host.
+1. Inspect the existing Gensyn2 OWNERA unit files, environment files, working directories, database paths, ports, and logs before changing anything.
+2. Build and test a real process entrypoint for the application service.
+3. Use a dedicated Python 3.11+ virtual environment; do not replace system Python.
+4. Reuse the existing database and service topology where appropriate. Do not create a second production database or duplicate daemon without an explicit migration plan.
+5. Keep Docker workers isolated, CPU/memory/time bounded, and without host credentials or Docker socket mounts.
+6. Bind administrative APIs only to loopback or an approved private interface.
+7. Back up existing configuration and state before any production change.
+8. Verify CI, service startup, health checks, restart recovery, and a complete non-financial acceptance workflow before enabling production operations.
 
 ## Operational constraints
 
-Bind control APIs to loopback or an explicitly approved private interface. Do not expose SQLite, Docker, worker runtime, or admin endpoints publicly. Use systemd hardening, bounded CPU/memory/timeouts, journald logs, and explicit database backups.
+- Never stop or overwrite existing services as part of an unverified deployment.
+- Never put private keys, payment credentials, or API tokens in the repository.
+- No production server startup has been performed or verified from this development environment.
