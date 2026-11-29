@@ -8,7 +8,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
 
-
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
