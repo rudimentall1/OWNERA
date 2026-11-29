@@ -55,6 +55,16 @@ def test_readiness_rejects_missing_capability():
     assert "execution_capabilities_missing:security" in result.reasons
 
 
+def test_execution_plan_digest_is_stable_and_changes_with_route():
+    first = _plan()
+    second = _plan()
+    changed = _plan(runtime_id="different-runtime")
+
+    assert len(first.digest) == 64
+    assert first.digest == second.digest
+    assert first.digest != changed.digest
+
+
 def test_gated_qualification_never_calls_engine_without_ready_route():
     opportunity = CommercialOpportunity(
         title="Bounded Python task",
