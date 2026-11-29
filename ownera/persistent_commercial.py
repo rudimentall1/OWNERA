@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime
 import hashlib
 import json
+from datetime import datetime
 from uuid import UUID
 
 from ownera.commercial import (
@@ -15,7 +15,6 @@ from ownera.commercial import (
     QualificationResult,
 )
 from ownera.commercial_repository import SQLiteCommercialRepository
-from ownera.execution_readiness import ExecutionPlan
 from ownera.execution_readiness import ExecutionPlan
 
 
