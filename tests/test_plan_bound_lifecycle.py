@@ -91,6 +91,8 @@ def test_plan_digest_is_preserved_through_proposal_draft_and_owner_approval(tmp_
         plan.digest,
     ]
     assert approved.status.value == "APPROVED_FOR_SUBMISSION"
+    restored = PersistentCommercialEngine(str(tmp_path / "commercial.sqlite3"))
+    assert restored.proposals[0].execution_plan_digest == plan.digest
 
 
 def test_proposal_draft_rejects_plan_changed_after_qualification(tmp_path):
