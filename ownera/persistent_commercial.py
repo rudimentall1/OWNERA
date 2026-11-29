@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import datetime
 import hashlib
 import json
-import re
 from uuid import UUID
 
 from ownera.commercial import (
@@ -17,9 +16,8 @@ from ownera.commercial import (
 )
 from ownera.commercial_repository import SQLiteCommercialRepository
 from ownera.execution_readiness import ExecutionPlan
+from ownera.execution_readiness import ExecutionPlan
 
-
-_DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 class PersistentCommercialEngine:
