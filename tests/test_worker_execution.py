@@ -20,7 +20,7 @@ class FakeRuntime:
         return self.result
 
 
-def setup_workforce(tmp_path):
+def setup_workforce(tmp_path, execution_plan_digest=None):
     workforce = PersistentWorkforce(tmp_path / "workforce.sqlite3")
     workforce.register_worker(
         WorkerProfile("builder", "backend", frozenset({"python"}))
@@ -32,6 +32,7 @@ def setup_workforce(tmp_path):
         budget_limit=Decimal("100"),
         currency="EUR",
         acceptance_criteria=("Artifact exists and is reviewable",),
+        execution_plan_digest=execution_plan_digest,
     )
     workforce.add_task(task)
     workforce.assign(task.task_id)
@@ -173,6 +174,106 @@ def test_runtime_cannot_return_unrequested_artifact(tmp_path):
     with pytest.raises(WorkerExecutionFailed, match="not requested"):
         service.execute_and_submit(
             request, worker_id="builder", summary="unexpected output",
+            actual_cost=Decimal("1"),
+        )
+    assert workforce.tasks[0].status.value == "IN_PROGRESS"
+
+
+
+def test_plan_bound_execution_requires_matching_request_and_runtime_digest(tmp_path):
+    digest = "a" * 64
+    workforce, task = setup_workforce(tmp_path, execution_plan_digest=digest)
+    request = WorkerExecutionRequest(
+        str(task.task_id),
+        ("python", "-c", "pass"),
+        artifact_paths=("reports/result.txt",),
+        execution_plan_digest=digest,
+    )
+    runtime = FakeRuntime(
+        WorkerExecutionResult(
+            task_id=str(task.task_id),
+            status="SUCCEEDED",
+            exit_code=0,
+            stdout="",
+            stderr="",
+            artifacts={"reports/result.txt": b"approved result"},
+            duration_seconds=0.1,
+            execution_plan_digest=digest,
+        )
+    )
+    service = WorkerExecutionService(
+        runtime=runtime,
+        registry=SQLiteArtifactRegistry(tmp_path / "artifacts.sqlite3"),
+        workforce=workforce,
+    )
+
+    service.execute_and_submit(
+        request,
+        worker_id="builder",
+        summary="Plan-bound deliverable",
+        actual_cost=Decimal("10"),
+    )
+
+    submitted = workforce.tasks[0]
+    assert submitted.status.value == "READY_FOR_REVIEW"
+    assert submitted.execution_plan_digest == digest
+
+
+def test_plan_bound_execution_rejects_mismatched_request_before_runtime(tmp_path):
+    workforce, task = setup_workforce(tmp_path, execution_plan_digest="a" * 64)
+    request = WorkerExecutionRequest(
+        str(task.task_id),
+        ("python", "-V"),
+        execution_plan_digest="b" * 64,
+    )
+    runtime = FakeRuntime(None)
+    service = WorkerExecutionService(
+        runtime=runtime,
+        registry=SQLiteArtifactRegistry(tmp_path / "artifacts.sqlite3"),
+        workforce=workforce,
+    )
+
+    with pytest.raises(WorkerExecutionFailed, match="request plan digest"):
+        service.execute_and_submit(
+            request,
+            worker_id="builder",
+            summary="Wrong plan",
+            actual_cost=Decimal("1"),
+        )
+    assert runtime.calls == 0
+
+
+def test_plan_bound_execution_rejects_runtime_result_with_changed_digest(tmp_path):
+    digest = "a" * 64
+    workforce, task = setup_workforce(tmp_path, execution_plan_digest=digest)
+    request = WorkerExecutionRequest(
+        str(task.task_id),
+        ("python", "-V"),
+        execution_plan_digest=digest,
+    )
+    runtime = FakeRuntime(
+        WorkerExecutionResult(
+            task_id=str(task.task_id),
+            status="SUCCEEDED",
+            exit_code=0,
+            stdout="",
+            stderr="",
+            artifacts={"result.txt": b"wrong digest"},
+            duration_seconds=0.1,
+            execution_plan_digest="b" * 64,
+        )
+    )
+    service = WorkerExecutionService(
+        runtime=runtime,
+        registry=SQLiteArtifactRegistry(tmp_path / "artifacts.sqlite3"),
+        workforce=workforce,
+    )
+
+    with pytest.raises(WorkerExecutionFailed, match="result plan digest"):
+        service.execute_and_submit(
+            request,
+            worker_id="builder",
+            summary="Changed plan",
             actual_cost=Decimal("1"),
         )
     assert workforce.tasks[0].status.value == "IN_PROGRESS"
