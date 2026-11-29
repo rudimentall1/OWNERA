@@ -314,6 +314,7 @@ class WorkforceEngine:
         summary: str,
         artifact_refs: tuple[str, ...],
         actual_cost: Decimal,
+        execution_plan_digest: str | None = None,
     ) -> WorkTask:
         task = self._get_task(task_id)
         if task.status is not TaskStatus.IN_PROGRESS or task.assigned_worker_id != worker_id:
@@ -324,6 +325,8 @@ class WorkforceEngine:
             raise ValueError("at least one verifiable artifact reference is required")
         if actual_cost < 0:
             raise ValueError("actual_cost cannot be negative")
+        if execution_plan_digest != task.execution_plan_digest:
+            raise WorkforceError("execution result plan digest does not match approved plan")
         if actual_cost > task.budget_limit:
             raise WorkforceError("task budget exceeded; result requires owner review")
         updated = self._replace(
