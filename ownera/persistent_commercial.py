@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
@@ -167,18 +168,21 @@ class PersistentCommercialEngine:
             subject_id=str(proposal.opportunity_id),
         )
         require_same_plan(expected, execution_plan.digest)
+        bound_proposal = replace(
+            proposal, execution_plan_digest=execution_plan.digest
+        )
         return self._execute(
-            lambda: self._engine.draft_proposal(proposal),
+            lambda: self._engine.draft_proposal(bound_proposal),
             event_type="ProposalDrafted",
             aggregate_id="primary",
             payload={
-                "proposal_id": str(proposal.proposal_id),
-                "opportunity_id": str(proposal.opportunity_id),
-                "quote_amount": str(proposal.quote_amount),
-                "currency": proposal.currency,
-                "scope": proposal.scope,
-                "acceptance_criteria": list(proposal.acceptance_criteria),
-                "execution_plan_digest": execution_plan.digest,
+                "proposal_id": str(bound_proposal.proposal_id),
+                "opportunity_id": str(bound_proposal.opportunity_id),
+                "quote_amount": str(bound_proposal.quote_amount),
+                "currency": bound_proposal.currency,
+                "scope": bound_proposal.scope,
+                "acceptance_criteria": list(bound_proposal.acceptance_criteria),
+                "execution_plan_digest": bound_proposal.execution_plan_digest,
             },
         )
 
@@ -196,6 +200,13 @@ class PersistentCommercialEngine:
             subject_field="proposal_id",
             subject_id=str(proposal_id),
         )
+        bound_proposal = next(
+            (item for item in self._engine.proposals if item.proposal_id == proposal_id),
+            None,
+        )
+        if bound_proposal is None or bound_proposal.execution_plan_digest is None:
+            raise PlanBindingError("proposal snapshot is not bound to an execution plan")
+        require_same_plan(expected, bound_proposal.execution_plan_digest)
         require_same_plan(expected, execution_plan.digest)
         return self._execute(
             lambda: self._engine.approve_proposal(proposal_id, owner_id, now=now),
