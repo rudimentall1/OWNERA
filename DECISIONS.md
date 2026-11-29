@@ -20,6 +20,10 @@ The CLI provides bounded operator commands and scheduled marketplace workflows. 
 
 Gensyn2 has no NVIDIA GPU detected. The base deployment uses Python 3.11+ and bounded Docker workers; GPU-dependent inference is optional and not a deployment prerequisite.
 
+## 2026-11-29 — Keep NEAR-verified receipts separate from owner attestations
+
+NEAR NEP-141 payouts are stored in a separate verification-level table and event aggregate. Owner-attested and NEAR-RPC-verified receipts cannot be mixed for one order. The verifier is not treated as marketplace payout verification until authoritative order evidence confirms the actual rail, token contract, recipient, amount, and decimals.
+
 ## 2026-11-29 — No direct production mutation
 
 No server command is claimed or executed from this environment. Existing systemd services, Docker containers, databases, ports, and credentials must be inventoried on-host before production changes.
