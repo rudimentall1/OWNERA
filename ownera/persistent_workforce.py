@@ -153,6 +153,7 @@ class PersistentWorkforce:
         summary: str,
         artifact_refs: tuple[str, ...],
         actual_cost: Decimal,
+        execution_plan_digest: str | None = None,
     ) -> WorkTask:
         return self._execute(
             lambda: self._engine.submit(
@@ -161,6 +162,7 @@ class PersistentWorkforce:
                 summary=summary,
                 artifact_refs=artifact_refs,
                 actual_cost=actual_cost,
+                execution_plan_digest=execution_plan_digest,
             ),
             event_type="TaskSubmitted",
             payload={
@@ -169,7 +171,8 @@ class PersistentWorkforce:
                 "actual_cost": str(actual_cost),
                 "artifact_refs": list(artifact_refs),
                 "result_summary": summary,
-                "execution_plan_digest": next(
+                "execution_plan_digest": execution_plan_digest,
+                "task_execution_plan_digest": next(
                     (item.execution_plan_digest for item in self._engine.tasks if item.task_id == task_id),
                     None,
                 ),
