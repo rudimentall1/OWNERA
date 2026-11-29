@@ -133,8 +133,8 @@ class ProposalDraft:
             raise ValueError("acceptance criteria and delivery plan are required")
         if self.quote_amount <= 0:
             raise ValueError("quote_amount must be positive")
-        if len(self.currency) != 3:
-            raise ValueError("currency must be a three-letter code")
+        if (len(self.currency) != 3 and self.currency != "USDC") or not self.currency.isalpha():
+            raise ValueError("currency must be a three-letter code or USDC")
         if self.execution_plan_digest is not None and (
             not isinstance(self.execution_plan_digest, str)
             or re.fullmatch(r"[0-9a-f]{64}", self.execution_plan_digest) is None
