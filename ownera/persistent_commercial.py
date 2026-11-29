@@ -16,6 +16,7 @@ from ownera.commercial import (
     QualificationResult,
 )
 from ownera.commercial_repository import SQLiteCommercialRepository
+from ownera.execution_readiness import ExecutionPlan
 
 
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -119,11 +120,11 @@ class PersistentCommercialEngine:
         self,
         assessment: CommercialAssessment,
         *,
-        execution_plan_digest: str,
+        execution_plan: ExecutionPlan,
         now: datetime | None = None,
     ) -> QualificationResult:
-        if not _DIGEST_RE.fullmatch(execution_plan_digest):
-            raise ValueError("execution_plan_digest must be a lowercase SHA-256 digest")
+        if not isinstance(execution_plan, ExecutionPlan):
+            raise TypeError("execution_plan must be an ExecutionPlan")
         payload = {
             "opportunity_id": str(assessment.opportunity_id),
             "estimated_delivery_cost": str(assessment.estimated_delivery_cost),
@@ -133,7 +134,7 @@ class PersistentCommercialEngine:
             "minimum_net_margin": str(assessment.minimum_net_margin),
             "terms_reviewed": assessment.terms_reviewed,
             "eligibility_confirmed": assessment.eligibility_confirmed,
-            "execution_plan_digest": execution_plan_digest,
+            "execution_plan_digest": execution_plan.digest,
         }
         return self._execute(
             lambda: self._engine.assess(assessment, now=now),
