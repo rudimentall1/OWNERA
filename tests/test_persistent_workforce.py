@@ -7,8 +7,8 @@ from ownera.persistent_workforce import PersistentWorkforce
 from ownera.workforce import (
     TaskStatus,
     WorkerProfile,
-    WorkTask,
     WorkforceError,
+    WorkTask,
 )
 from ownera.workforce_repository import SnapshotConflict
 
