@@ -307,3 +307,42 @@ def test_execution_revalidates_live_assignment_state_before_start_or_worker(tmp_
     assert runtime.calls == 0
     assert len(requests) == 1
     assert requests[0].get_method() == "GET"
+
+
+
+def test_oversized_text_artifacts_produce_recoverable_manifest_delivery(tmp_path):
+    import sqlite3
+
+    from ownera.artifact_registry import SQLiteArtifactRegistry
+    from ownera.near_market_lifecycle import (
+        _compose_text_deliverable,
+        _init_delivery_outbox,
+        _persist_delivery,
+    )
+
+    database = tmp_path / "ownera.sqlite3"
+    registry = SQLiteArtifactRegistry(database)
+    content = b"x" * (256 * 1024)
+    record = registry.put(
+        task_id="task-large",
+        worker_id="worker-large",
+        artifact_name="report.txt",
+        content=content,
+        media_type="text/plain",
+    )
+    markdown = _compose_text_deliverable(
+        "The complete report is attached.",
+        (record,),
+        registry,
+    )
+    assert len(markdown.encode("utf-8")) <= 256 * 1024
+    assert "report.txt" in markdown
+    assert record.sha256 in markdown
+    _persist_delivery(database, "assignment-large", "task-large", markdown)
+
+    with sqlite3.connect(database) as db:
+        row = db.execute(
+            "SELECT markdown,state FROM near_market_delivery_outbox WHERE assignment_id=?",
+            ("assignment-large",),
+        ).fetchone()
+    assert row == (markdown, "PREPARING")
