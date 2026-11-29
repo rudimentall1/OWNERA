@@ -1,6 +1,6 @@
 import json
 
-from ownera.cli import main
+from ownera.cli import build_parser, main
 
 
 def _payload():
@@ -151,3 +151,13 @@ def test_discover_openradar_cli_reports_guest_feed_as_observed(monkeypatch, tmp_
     assert report["contacts_available"] is False
     assert report["candidates"][0]["source_status"] == "UNKNOWN"
     assert report["candidates"][0]["lifecycle_status"] == "OBSERVED"
+
+
+
+def test_main_agent_cycle_cli_defaults_to_no_live_bids_or_delivery_retry(tmp_path):
+    args = build_parser().parse_args([
+        "agent", "cycle", "--database", str(tmp_path / "ownera.sqlite3")
+    ])
+    assert args.handler.__name__ == "_run_agent_cycle"
+    assert args.submit_bids is False
+    assert args.resume_deliveries is False
