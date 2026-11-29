@@ -8,7 +8,8 @@ Type=oneshot
 User=ownera
 Group=ownera
 WorkingDirectory=/opt/OWNERA
-EnvironmentFile=/etc/ownera/ownera.env
+Environment=OWNERA_DB_PATH=/var/lib/ownera/ownera.sqlite3
+EnvironmentFile=-/etc/ownera/ownera.env
 ExecStart=/opt/OWNERA/.venv/bin/ownera agent cycle --database ${OWNERA_DB_PATH}
 UMask=0027
 NoNewPrivileges=true
