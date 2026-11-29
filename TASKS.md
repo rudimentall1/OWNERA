@@ -3,7 +3,8 @@
 ## Active
 
 - [ ] Run full CI on the integrated branch and fix combined integration failures.
-- [ ] Implement a persistent Main Agent/control-loop process that coordinates discovery, planning, workers, review, and recovery.
+- [ ] Add a trusted plan/spec provider that turns accepted assignments into owner-reviewable bounded ExecutionPlans; no marketplace text may become shell commands.
+- [ ] Connect MainAgentCycle to owner-approved execution specs, bounded worker dispatch, independent review, and recovery.
 - [ ] Connect worker runtime execution to workforce task transitions and content-addressed artifact registration.
 - [ ] Complete an end-to-end paid-work flow from discovery through owner-approved bid, assignment, execution, evidence review, delivery, and settlement reconciliation.
 - [ ] Map authoritative marketplace payout terms to the verified settlement ledger; confirm whether NEAR NEP-141 is actually used or whether Stripe/another USDC rail requires a different verifier.
@@ -17,6 +18,9 @@
 - [x] Paid-work intake and conservative economic qualification.
 - [x] NEAR Agent Market synchronization, assignment ingestion, research collection, dossier generation, bounded bidding, and delivery retry workflow.
 - [x] CLI package entrypoint.
+- [x] Deterministic Main Agent cycle orchestrating independent discovery/reconciliation steps, continuing after step failures, and persisting integrity-hashed cycle reports.
+- [x] Safe Main Agent CLI defaults: dry-run bidding, no delivery retries, no worker execution.
+- [x] Hardened oneshot service/timer template for periodic read-only Main Agent cycles.
 - [x] Deterministic execution-readiness gate.
 - [x] Stable digest derived from the actual ExecutionPlan.
 - [x] Plan-bound persistent qualification, proposal drafting, and owner approval.
