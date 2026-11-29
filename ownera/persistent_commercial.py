@@ -95,15 +95,20 @@ class PersistentCommercialEngine:
         )
 
     def assess(
+        self, assessment: CommercialAssessment, *, now: datetime | None = None
+    ) -> QualificationResult:
+        return self.assess_with_plan(
+            assessment, execution_plan_digest=None, now=now
+        )
+
+    def assess_with_plan(
         self,
         assessment: CommercialAssessment,
         *,
+        execution_plan_digest: str,
         now: datetime | None = None,
-        execution_plan_digest: str | None = None,
     ) -> QualificationResult:
-        if execution_plan_digest is not None and not _DIGEST_RE.fullmatch(
-            execution_plan_digest
-        ):
+        if not _DIGEST_RE.fullmatch(execution_plan_digest):
             raise ValueError("execution_plan_digest must be a lowercase SHA-256 digest")
         payload = {
             "opportunity_id": str(assessment.opportunity_id),
