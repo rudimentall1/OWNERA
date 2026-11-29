@@ -177,3 +177,33 @@ def test_live_cycle_submits_only_policy_bounded_bid_and_audits_it(tmp_path, monk
     with sqlite3.connect(tmp_path / "ownera.sqlite3") as db:
         row = db.execute("SELECT bid_id, job_id, amount, status FROM near_market_bid_audit").fetchone()
     assert row == ("bid-1", "job-1", "15", "pending")
+
+
+
+def test_fetch_bid_context_paginates_all_commitment_and_job_pages(monkeypatch):
+    from ownera.near_market_bidding import fetch_bid_context
+
+    calls = []
+
+    def fake_request(method, path, token, payload=None):
+        calls.append(path)
+        offset = int(path.rsplit("offset=", 1)[1])
+        if path.startswith("/v1/jobs/board"):
+            key = "jobs"
+            records = [{"jobId": f"job-{index}"} for index in range(101)]
+        elif path.startswith("/v1/agents/me/bids"):
+            key = "bids"
+            records = [{"bidId": f"bid-{index}"} for index in range(101)]
+        else:
+            key = "assignments"
+            records = [{"assignment": {"assignmentId": f"assignment-{index}"}} for index in range(101)]
+        return {key: records[offset:offset + 100]}
+
+    monkeypatch.setattr("ownera.near_market_bidding._request_json", fake_request)
+    jobs, bids, assignments = fetch_bid_context("test-token")
+
+    assert len(jobs) == 101
+    assert len(bids) == 101
+    assert len(assignments) == 101
+    assert len(calls) == 6
+    assert all("offset=" in path for path in calls)
