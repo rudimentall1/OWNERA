@@ -1,0 +1,29 @@
+# OWNERA Decisions
+
+## 2026-11-29 — Integrate paid-work pipeline before inventing a parallel one
+
+The existing commercial-evidence/paid-work branch contains the public discovery adapters, NEAR Agent Market lifecycle, CLI, evidence registry, and operational timers. Plan-binding work is being integrated into that branch instead of creating a competing commercial pipeline.
+
+## 2026-11-29 — Preserve evidence-gate enforcement
+
+The CommercialEvidenceGate remains part of PersistentCommercialEngine. Plan-bound proposal drafting must call the same CommercialEngine transition so accepted-evidence requirements are not bypassed.
+
+## 2026-11-29 — Bind one execution plan across the delivery lifecycle
+
+The digest is computed from a canonical ExecutionPlan object, not accepted as arbitrary caller metadata. The same digest is carried into qualification, proposal state, owner approval, customer order evidence, workforce tasks, worker execution requests/results, task submission events, and quality-gate reports. Mismatches fail closed. Legacy unbound workflows remain available for backward compatibility; new bound workflows must not silently fall back to unbound execution.
+
+## 2026-11-29 — CLI is not a Main Agent daemon
+
+The CLI provides bounded operator commands and scheduled marketplace workflows. It is not a long-running autonomous coordinator. Do not install a systemd unit that assumes the CLI itself is the Main Agent process.
+
+## 2026-11-29 — CPU-only deployment target
+
+Gensyn2 has no NVIDIA GPU detected. The base deployment uses Python 3.11+ and bounded Docker workers; GPU-dependent inference is optional and not a deployment prerequisite.
+
+## 2026-11-29 — No direct production mutation
+
+No server command is claimed or executed from this environment. Existing systemd services, Docker containers, databases, ports, and credentials must be inventoried on-host before production changes.
+
+## 2026-11-29 — Verification honesty
+
+A green CI run on an individual branch is not evidence that the combined integration branch passes. Production readiness and code readiness are reported separately.
