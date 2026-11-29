@@ -232,3 +232,78 @@ def test_retry_pending_deliveries_is_noop_without_outbox_work(tmp_path):
     assert result["completed"] == []
     assert result["failures"] == []
     assert result["worker_execution"] == "none"
+
+
+
+def test_execution_revalidates_live_assignment_state_before_start_or_worker(tmp_path):
+    from decimal import Decimal
+    from uuid import NAMESPACE_URL, uuid5
+
+    from ownera.near_market_dispatch import AssignmentExecutionSpec
+    from ownera.near_market_lifecycle import execute_and_deliver_assignment
+    from ownera.worker_runtime import WorkerExecutionRequest
+    from ownera.workforce import WorkerProfile
+
+    class NeverRun:
+        calls = 0
+
+        def execute(self, request):
+            self.calls += 1
+            raise AssertionError("worker must not run for a canceled assignment")
+
+    assignment_id = "assignment-canceled"
+    task_id = str(uuid5(NAMESPACE_URL, f"ownera-near-assignment:{assignment_id}"))
+    spec = AssignmentExecutionSpec(
+        assignment_id=assignment_id,
+        job_id="job-canceled",
+        status="in_progress",
+        title="Generate report",
+        description="Trusted profile",
+        budget=Decimal("10"),
+        currency="USD",
+        required_capabilities=frozenset({"python"}),
+        acceptance_criteria=("Report exists",),
+        request=WorkerExecutionRequest(
+            task_id, ("python", "-V"), execution_plan_digest="a" * 64
+        ),
+        summary="Report ready",
+        approved_plan_digest="a" * 64,
+        approved_by="owner-1",
+        approved_at="2026-11-29T08:00:00+00:00",
+    )
+    requests = []
+
+    def opener(request, timeout):
+        requests.append(request)
+        return FakeResponse({
+            "assignments": [{
+                "assignment": {
+                    "assignmentId": assignment_id,
+                    "status": "cancelled",
+                },
+                "job": {},
+            }]
+        })
+
+    runtime = NeverRun()
+    item = {
+        "assignment": {
+            "assignmentId": assignment_id,
+            "jobId": "job-canceled",
+            "status": "in_progress",
+            "startedAt": None,
+        },
+        "job": {"jobId": "job-canceled"},
+    }
+    with pytest.raises(NearMarketError, match="no longer executable"):
+        execute_and_deliver_assignment(
+            item,
+            spec,
+            database_path=tmp_path / "ownera.sqlite3",
+            worker=WorkerProfile("worker", "backend", frozenset({"python"})),
+            runtime=runtime,
+            lifecycle=NearMarketLifecycle("aat_test", opener=opener),
+        )
+    assert runtime.calls == 0
+    assert len(requests) == 1
+    assert requests[0].get_method() == "GET"
