@@ -13,7 +13,11 @@ from typing import Protocol
 from uuid import UUID
 
 from ownera.commercial import CommercialAssessment, QualificationResult
-from ownera.execution_readiness import ExecutionPlan, ReadinessResult, check_execution_readiness
+from ownera.execution_readiness import (
+    ExecutionPlan,
+    ReadinessResult,
+    check_execution_readiness,
+)
 
 
 class CommercialAssessmentEngine(Protocol):
