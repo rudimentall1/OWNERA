@@ -7,10 +7,12 @@ move money. External commitments require a separate owner-approved adapter.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
+from typing import Protocol
 from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
@@ -58,8 +60,8 @@ class CommercialOpportunity:
             raise ValueError("source_url must be an absolute HTTP(S) URL")
         if self.budget_min < 0 or self.budget_max < self.budget_min:
             raise ValueError("invalid opportunity budget range")
-        if len(self.currency) != 3 or not self.currency.isalpha():
-            raise ValueError("currency must be a three-letter code")
+        if (len(self.currency) != 3 and self.currency != "USDC") or not self.currency.isalpha():
+            raise ValueError("currency must be a three-letter code or USDC")
         if not self.required_capabilities:
             raise ValueError("required_capabilities cannot be empty")
         if not self.evidence_refs or any(not item.strip() for item in self.evidence_refs):
@@ -122,6 +124,7 @@ class ProposalDraft:
     status: ProposalStatus = ProposalStatus.DRAFT
     owner_approved_by: str | None = None
     owner_approved_at: datetime | None = None
+    execution_plan_digest: str | None = None
 
     def __post_init__(self) -> None:
         if not self.scope.strip():
@@ -130,18 +133,41 @@ class ProposalDraft:
             raise ValueError("acceptance criteria and delivery plan are required")
         if self.quote_amount <= 0:
             raise ValueError("quote_amount must be positive")
-        if len(self.currency) != 3:
-            raise ValueError("currency must be a three-letter code")
+        if (len(self.currency) != 3 and self.currency != "USDC") or not self.currency.isalpha():
+            raise ValueError("currency must be a three-letter code or USDC")
+        if self.execution_plan_digest is not None and (
+            not isinstance(self.execution_plan_digest, str)
+            or re.fullmatch(r"[0-9a-f]{64}", self.execution_plan_digest) is None
+        ):
+            raise ValueError("execution_plan_digest must be a lowercase SHA-256 digest")
+
+
+class CommercialEvidenceGate(Protocol):
+    """Validates that an opportunity's evidence was accepted by its owner."""
+
+    def require_accepted(
+        self,
+        opportunity_id: UUID,
+        evidence_refs: tuple[str, ...],
+        *,
+        expected_source_url: str | None = None,
+    ) -> None:
+        ...
 
 
 class CommercialEngine:
     """In-memory opportunity pipeline with conservative economics and approval gates."""
 
-    def __init__(self) -> None:
+    def __init__(self, evidence_gate: CommercialEvidenceGate | None = None) -> None:
+        self._evidence_gate = evidence_gate
         self._opportunities: dict[UUID, CommercialOpportunity] = {}
         self._assessments: dict[UUID, CommercialAssessment] = {}
         self._results: dict[UUID, QualificationResult] = {}
         self._proposals: dict[UUID, ProposalDraft] = {}
+
+    def set_evidence_gate(self, evidence_gate: CommercialEvidenceGate | None) -> None:
+        """Attach the fail-closed evidence gate used for future assessments."""
+        self._evidence_gate = evidence_gate
 
     @property
     def opportunities(self) -> tuple[CommercialOpportunity, ...]:
@@ -175,6 +201,16 @@ class CommercialEngine:
         net_margin = net_profit / revenue if revenue > 0 else Decimal("-1")
         risk_adjusted = net_profit * assessment.win_probability
         reasons: list[str] = []
+
+        if self._evidence_gate is not None:
+            try:
+                self._evidence_gate.require_accepted(
+                    opportunity.opportunity_id,
+                    opportunity.evidence_refs,
+                    expected_source_url=opportunity.source_url,
+                )
+            except (PermissionError, RuntimeError):
+                reasons.append("evidence_not_owner_accepted")
 
         if opportunity.deadline is not None and opportunity.deadline <= current_time:
             reasons.append("deadline_expired")
@@ -308,7 +344,8 @@ class CommercialEngine:
                  "delivery_plan": list(x.delivery_plan), "quote_amount": str(x.quote_amount),
                  "currency": x.currency, "status": x.status.value,
                  "owner_approved_by": x.owner_approved_by,
-                 "owner_approved_at": dt(x.owner_approved_at)}
+                 "owner_approved_at": dt(x.owner_approved_at),
+                 "execution_plan_digest": x.execution_plan_digest}
                 for x in self._proposals.values()
             ],
         }
@@ -365,6 +402,7 @@ class CommercialEngine:
                 currency=x["currency"], status=ProposalStatus(x["status"]),
                 owner_approved_by=x["owner_approved_by"],
                 owner_approved_at=dt(x["owner_approved_at"]),
+                execution_plan_digest=x.get("execution_plan_digest"),
             )
             engine._proposals[item.proposal_id] = item
         if set(engine._assessments) != set(engine._results):

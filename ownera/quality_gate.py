@@ -31,6 +31,7 @@ class QualityGateReport:
     assessments: tuple[CriterionAssessment, ...]
     overall_notes: str
     reviewed_at: datetime
+    execution_plan_digest: str | None = None
 
 
 @dataclass(frozen=True)
@@ -123,6 +124,7 @@ class QualityGateService:
             assessments=assessments,
             overall_notes=overall_notes.strip(),
             reviewed_at=reviewed_at,
+            execution_plan_digest=task.execution_plan_digest,
         )
         accepted = all(item.passed for item in assessments)
         serialized = {
@@ -131,6 +133,7 @@ class QualityGateService:
             "reviewer_id": report.reviewer_id,
             "worker_id": report.worker_id,
             "reviewed_at": report.reviewed_at.isoformat(),
+            "execution_plan_digest": report.execution_plan_digest,
             "overall_notes": report.overall_notes,
             "criteria": [
                 {

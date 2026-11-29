@@ -1,0 +1,29 @@
+[Unit]
+Description=OWNERA deterministic Main Agent discovery and reconciliation cycle
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ownera
+Group=ownera
+WorkingDirectory=/opt/OWNERA
+Environment=OWNERA_DB_PATH=/var/lib/ownera/ownera.sqlite3
+EnvironmentFile=-/etc/ownera/ownera.env
+ExecStart=/opt/OWNERA/.venv/bin/ownera agent cycle --database ${OWNERA_DB_PATH}
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=2G
+CPUQuota=200%
+TasksMax=64
+ReadWritePaths=/var/lib/ownera
+TimeoutStartSec=10min
