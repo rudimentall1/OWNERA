@@ -1,4 +1,5 @@
 import sqlite3
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import uuid4
@@ -356,3 +357,25 @@ def test_persistent_order_id_rejects_changed_acceptance_evidence(tmp_path):
         ]
         == order.customer_acceptance_ref
     )
+
+
+
+def test_order_handoff_carries_approved_plan_digest_into_durable_evidence(tmp_path):
+    from ownera.persistent_workforce import PersistentWorkforce
+
+    digest = "a" * 64
+    proposal = replace(_proposal(), execution_plan_digest=digest)
+    order = _order(proposal)
+    database = tmp_path / "ownera.sqlite3"
+    workforce = PersistentWorkforce(database)
+
+    handoff = OrderToWorkforceBridge().convert(
+        order, proposal, _specs(), workforce
+    )
+
+    assert handoff.execution_plan_digest == digest
+    assert all(task.execution_plan_digest == digest for task in workforce.tasks)
+    restored = PersistentWorkforce(database)
+    assert all(task.execution_plan_digest == digest for task in restored.tasks)
+    evidence = workforce.repository.load_order_acceptance_evidence(order.order_id)
+    assert evidence["execution_plan_digest"] == digest
