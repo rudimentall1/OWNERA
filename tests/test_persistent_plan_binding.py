@@ -47,7 +47,7 @@ def test_persistent_assessment_records_plan_digest(tmp_path):
     )
 
     result = engine.assess_with_plan(
-        assessment, execution_plan_digest=plan.digest
+        assessment, execution_plan=plan
     )
 
     assert result.status.value == "QUALIFIED"
