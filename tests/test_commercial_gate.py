@@ -3,7 +3,11 @@ from uuid import uuid4
 
 import pytest
 
-from ownera.commercial import CommercialAssessment, CommercialEngine, CommercialOpportunity
+from ownera.commercial import (
+    CommercialAssessment,
+    CommercialEngine,
+    CommercialOpportunity,
+)
 from ownera.commercial_gate import ExecutionReadinessError, GatedCommercialQualification
 from ownera.execution_readiness import (
     ExecutionPlan,
@@ -14,13 +18,14 @@ from ownera.execution_readiness import (
 
 
 def _plan(**route_overrides):
-    route = ExecutionRoute(
-        route_id="local-worker-route",
-        worker_id="builder",
-        runtime_id="sandbox-v1",
-        capabilities=frozenset({"python", "qa"}),
-        **route_overrides,
-    )
+    route_values = {
+        "route_id": "local-worker-route",
+        "worker_id": "builder",
+        "runtime_id": "sandbox-v1",
+        "capabilities": frozenset({"python", "qa"}),
+    }
+    route_values.update(route_overrides)
+    route = ExecutionRoute(**route_values)
     return ExecutionPlan(
         route=route,
         steps=("inspect", "implement", "test"),
