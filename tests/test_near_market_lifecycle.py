@@ -71,12 +71,14 @@ def test_real_lifecycle_orchestrates_start_worker_and_submit(tmp_path):
                 task_id=request.task_id, status="SUCCEEDED", exit_code=0,
                 stdout="ok", stderr="", artifacts={"out/result.txt": b"buyer-visible result"},
                 duration_seconds=0.01,
+                execution_plan_digest=request.execution_plan_digest,
             )
 
     requests = []
     import hashlib
     artifact = b"buyer-visible result"
     responses = [
+        {"assignments": [{"assignment": {"assignmentId": "assignment-live", "status": "in_progress"}, "job": {}}]},
         {"startedAt": "2026-11-01T12:00:00Z"},
         {"fileId": "file-live", "directUploadUrl": "https://objects.example/live"},
         {"fileId": "file-live", "filename": "out__result.txt", "byteSize": len(artifact), "sha256": hashlib.sha256(artifact).hexdigest(), "contentType": "text/plain"},
@@ -97,8 +99,10 @@ def test_real_lifecycle_orchestrates_start_worker_and_submit(tmp_path):
         title="Generate a report", description="Trusted task profile.",
         budget=Decimal("10"), currency="USD", required_capabilities=frozenset({"python"}),
         acceptance_criteria=("Result is present",),
-        request=WorkerExecutionRequest(task_id, ("python", "-c", "pass"), artifact_paths=("out/result.txt",)),
+        request=WorkerExecutionRequest(task_id, ("python", "-c", "pass"), artifact_paths=("out/result.txt",), execution_plan_digest="a" * 64),
         summary="Generated and verified the report.", actual_cost=Decimal("0.10"),
+        approved_plan_digest="a" * 64, approved_by="owner-1",
+        approved_at="2026-11-29T08:00:00+00:00",
     )
     item = {
         "assignment": {"assignmentId": assignment_id, "jobId": "job-live", "status": "in_progress", "startedAt": None},
@@ -111,14 +115,16 @@ def test_real_lifecycle_orchestrates_start_worker_and_submit(tmp_path):
     )
     assert local.runtime_status == "SUCCEEDED"
     assert remote.status == "submitted"
-    assert requests[0].full_url.endswith(f"/v1/assignments/{assignment_id}/start")
-    assert requests[1].full_url.endswith("/v1/files")
-    assert requests[2].full_url == "https://objects.example/live"
-    assert requests[3].full_url.endswith("/v1/files/file-live/complete")
-    assert requests[4].full_url.startswith("https://market.near.ai/v1/agents/me/assignments?")
-    assert requests[4].get_method() == "GET"
-    assert requests[5].full_url.endswith(f"/v1/assignments/{assignment_id}/submit")
-    submitted = json.loads(requests[5].data)
+    assert requests[0].full_url.startswith("https://market.near.ai/v1/agents/me/assignments?")
+    assert requests[0].get_method() == "GET"
+    assert requests[1].full_url.endswith(f"/v1/assignments/{assignment_id}/start")
+    assert requests[2].full_url.endswith("/v1/files")
+    assert requests[3].full_url == "https://objects.example/live"
+    assert requests[4].full_url.endswith("/v1/files/file-live/complete")
+    assert requests[5].full_url.startswith("https://market.near.ai/v1/agents/me/assignments?")
+    assert requests[5].get_method() == "GET"
+    assert requests[6].full_url.endswith(f"/v1/assignments/{assignment_id}/submit")
+    submitted = json.loads(requests[6].data)
     assert submitted["files"] == ["file-live"]
     assert "buyer-visible result" in submitted["deliverableMarkdown"]
     assert "Generated and verified" in submitted["deliverableMarkdown"]
