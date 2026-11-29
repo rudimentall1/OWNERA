@@ -19,14 +19,15 @@ The near-market oneshot services use the unprivileged ownera account, strict fil
 
 ## Deployment requirements
 
-1. Read-only inventory of existing OWNERA unit files, environment files, working directories, database paths, ports, and logs.
-2. Back up unit files, environment files, and databases before any production modification.
-3. Use a Python 3.11+ isolated virtual environment; do not replace system Python.
-4. Confirm the CLI's actual subcommands and required environment variables before enabling any timer.
-5. Keep autonomous bidding disabled by default. Enabling it requires explicit owner configuration, bounded budgets, eligibility review, and verified worker capacity.
-6. Build and test a separate long-running Main Agent/control-loop process before adding a service unit.
-7. Keep Docker workers isolated, CPU/memory/time bounded, and without host credentials or Docker socket mounts.
-8. Verify CI, service startup, health checks, restart recovery, and a complete non-financial acceptance workflow before production use.
+1. Read-only inventory of existing OWNERA unit files, environment files, working directories, database paths, ports, logs, and the current owner/group of every shared state directory.
+2. Confirm whether an unprivileged ownera system user already exists. If not, create it only after confirming no existing service depends on a different account. Ensure the chosen existing database directory is writable by the service account without changing ownership of unrelated state.
+3. Back up unit files, environment files, and databases before any production modification.
+4. Use a Python 3.11+ isolated virtual environment; do not replace system Python.
+5. Confirm the CLI's actual subcommands and required environment variables before enabling any timer.
+6. Keep autonomous bidding disabled by default. Enabling it requires explicit owner configuration, bounded budgets, eligibility review, and verified worker capacity.
+7. Build and test a separate long-running Main Agent/control-loop process before adding a service unit.
+8. Keep Docker workers isolated, CPU/memory/time bounded, and without host credentials or Docker socket mounts.
+9. Verify CI, service startup, health checks, restart recovery, and a complete non-financial acceptance workflow before production use.
 
 ## Operational constraints
 
