@@ -190,6 +190,7 @@ class OrderToWorkforceBridge:
                     currency=order.currency.upper(),
                     acceptance_criteria=spec.acceptance_criteria,
                     dependencies=dependencies,
+                    execution_plan_digest=proposal.execution_plan_digest,
                 )
             )
 
