@@ -35,6 +35,9 @@ class AssignmentExecutionSpec:
     request: WorkerExecutionRequest
     summary: str
     actual_cost: Decimal = Decimal("0")
+    approved_plan_digest: str | None = None
+    approved_by: str | None = None
+    approved_at: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("assignment_id", "job_id", "title", "description", "currency", "summary"):
@@ -48,6 +51,23 @@ class AssignmentExecutionSpec:
             raise ValueError("execution request task_id does not match deterministic assignment task id")
         if self.budget < 0 or self.actual_cost < 0 or self.actual_cost > self.budget:
             raise ValueError("execution cost must be non-negative and within assignment budget")
+        digest = self.request.execution_plan_digest
+        if not isinstance(digest, str) or len(digest) != 64 or any(
+            char not in "0123456789abcdef" for char in digest
+        ):
+            raise ValueError("approved execution plan digest is required")
+        if not self.approved_plan_digest or not self.approved_by or not self.approved_at:
+            raise ValueError("owner approval evidence is required for assignment execution")
+        if self.approved_plan_digest != digest:
+            raise ValueError("execution request digest does not match owner-approved plan")
+        try:
+            approved_at = datetime.fromisoformat(self.approved_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("approved_at must be an ISO-8601 timestamp") from exc
+        if approved_at.tzinfo is None:
+            raise ValueError("approved_at must be timezone-aware")
+        if not self.approved_by.strip():
+            raise ValueError("approved_by must be non-empty")
 
 
 def dispatch_started_assignment(
