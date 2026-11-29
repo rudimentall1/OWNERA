@@ -8,7 +8,8 @@
 - A trusted planner must provide an explicit `AssignmentExecutionSpec`: bounded command, requested artifact paths, required capabilities, acceptance criteria, budget, and summary. Marketplace title/description text is never interpreted as a shell command.
 - The task ID is deterministic from the assignment ID. The worker must be registered with the exact expected profile.
 - Existing assignments receive a durable execution claim in `near_market_execution_claims`. A second attempt is rejected. A claim left `RUNNING` after a crash requires reconciliation; it is not automatically retried because execution may have side effects.
-- `WorkerExecutionService` validates the workforce state, budget, exit status, task identity, and requested artifacts before recording SHA-256 artifact references and moving the local task to `READY_FOR_REVIEW`.
+- `WorkerExecutionService` validates the workforce state, budget, exit status, task identity, requested artifacts, and execution-plan digest before recording SHA-256 artifact references and moving the local task to `READY_FOR_REVIEW`. A plan-bound task requires the request and runtime result to carry the exact same digest; the persistent workforce submission rejects a mismatch.
+- The plan digest is carried into task snapshots, worker requests/results, submission events, and Quality Gate reports. This is an integrity correlation across the application boundary; it is not cryptographic proof that a compromised worker executed the intended semantic steps.
 - Actual cost is supplied by the trusted caller. Until runtime metering is connected, it must not be represented as measured spend.
 
 ## Explicitly not implemented
