@@ -16,8 +16,8 @@ from ownera.commercial import (
     ProposalDraft,
     QualificationResult,
 )
-from ownera.commercial_repository import SQLiteCommercialRepository
 from ownera.commercial_gate import ExecutionReadinessError
+from ownera.commercial_repository import SQLiteCommercialRepository
 from ownera.execution_readiness import ExecutionPlan, check_execution_readiness
 from ownera.plan_binding import PlanBindingError, require_same_plan
 
