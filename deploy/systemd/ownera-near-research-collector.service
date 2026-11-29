@@ -5,12 +5,24 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-User=root
-Group=root
+User=ownera
+Group=ownera
 WorkingDirectory=/opt/OWNERA
 ExecStart=/opt/OWNERA/.venv/bin/ownera paid-work collect-near-research --database /var/lib/ownera/ownera.sqlite3 --max-sources 12
+UMask=0027
+StateDirectory=ownera
+StateDirectoryMode=0750
 NoNewPrivileges=true
 PrivateTmp=true
-ProtectSystem=full
+ProtectSystem=strict
 ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=1G
+CPUQuota=200%
+TasksMax=64
 ReadWritePaths=/var/lib/ownera
