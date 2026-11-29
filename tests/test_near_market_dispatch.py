@@ -19,6 +19,7 @@ class FakeRuntime:
             task_id=request.task_id, status="SUCCEEDED", exit_code=0,
             stdout="ok", stderr="", artifacts={"out/result.txt": b"verified output"},
             duration_seconds=0.01,
+            execution_plan_digest=request.execution_plan_digest,
         )
 
 
