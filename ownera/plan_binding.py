@@ -4,9 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import Enum
-from typing import Mapping
 
 
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
