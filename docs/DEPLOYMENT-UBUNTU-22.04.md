@@ -15,7 +15,7 @@
 
 The package CLI entrypoint exists and is used by bounded operator commands and scheduled marketplace workflows. It is **not** a long-running Main Agent/control-loop daemon. Do not install a generic ownera-commercial.service or assume `python -m ownera` will remain running as a service.
 
-The repository's existing near-market timer units must be reviewed individually before deployment. Their existence in Git does not prove that they are safe for the current Gensyn2 service topology.
+The near-market oneshot services use the unprivileged ownera account, strict filesystem protection, bounded CPU/memory/tasks, and a dedicated state directory. The bidding service has an ExecCondition and remains a no-op unless OWNERA_NEAR_BIDDING_ENABLED=true is explicitly present in its environment file. Their existence in Git does not prove that they are safe for the current Gensyn2 service topology; inspect each unit and environment file before enabling any timer.
 
 ## Deployment requirements
 
