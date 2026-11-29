@@ -42,6 +42,7 @@ def _review_packet(tmp_path):
     workforce.submit(
         task.task_id, "builder", summary="Output generated",
         artifact_refs=(f"sha256:{record.sha256}",), actual_cost=Decimal("5"),
+        execution_plan_digest="b" * 64,
     )
     service = QualityGateService(
         workforce,
